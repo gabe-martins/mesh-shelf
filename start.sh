@@ -8,8 +8,8 @@ cd "$(dirname "$0")"
 while IFS='=' read -r k v; do [ -n "${!k:-}" ] || export "$k=$v"; done < <(grep -E '^[A-Za-z_]+=' .env)
 : "${HOST:=0.0.0.0}" "${PORT:=8000}"
 
-command -v python3 >/dev/null || { echo "Erro: python3 não encontrado." >&2; exit 1; }
-command -v npm >/dev/null || { echo "Erro: npm (Node.js 20+) não encontrado." >&2; exit 1; }
+command -v python3 >/dev/null || { echo "Error: python3 not found." >&2; exit 1; }
+command -v npm >/dev/null || { echo "Error: npm (Node.js 20+) not found." >&2; exit 1; }
 
 # --clear também recria um venv quebrado (ex.: pasta do projeto renomeada, caminhos absolutos).
 backend/.venv/bin/pip --version >/dev/null 2>&1 || python3 -m venv --clear backend/.venv
@@ -20,9 +20,9 @@ backend/.venv/bin/pip install -q -r backend/requirements.txt
 lan=$(hostname -I 2>/dev/null | awk '{print $1}')
 ts=$(tailscale ip -4 2>/dev/null | head -n1 || true)
 echo "MeshShelf:"
-echo "  neste computador: http://localhost:${PORT}"
-[ -z "$lan" ] || echo "  rede local:       http://${lan}:${PORT}"
-[ -z "$ts" ] || echo "  Tailscale:        http://${ts}:${PORT}"
+echo "  this computer:  http://localhost:${PORT}"
+[ -z "$lan" ] || echo "  local network:  http://${lan}:${PORT}"
+[ -z "$ts" ] || echo "  Tailscale:      http://${ts}:${PORT}"
 
 server=("$PWD/backend/.venv/bin/uvicorn" app:app --app-dir backend --host "$HOST" --port "$PORT")
 [ "${1:-}" = -d ] || exec "${server[@]}"
@@ -30,9 +30,10 @@ server=("$PWD/backend/.venv/bin/uvicorn" app:app --app-dir backend --host "$HOST
 # -d: run in the background as a transient systemd user service.
 # shortcut: does not come back after a reboot; install a unit file with `systemctl --user enable` if needed.
 systemctl --user stop meshshelf 2>/dev/null || true
+ss -Hltn "sport = :$PORT" | grep -q . && { echo "Error: port $PORT is already in use (is ./start.sh running in another terminal?)." >&2; exit 1; }
 systemd-run --user --quiet --collect --unit=meshshelf --working-directory="$PWD" -p Restart=on-failure \
   --setenv=DATA_DIR="${DATA_DIR:-./data}" --setenv=MAX_UPLOAD_MB="${MAX_UPLOAD_MB:-200}" "${server[@]}"
 sleep 3
 curl -fs -o /dev/null "http://${HOST/0.0.0.0/127.0.0.1}:${PORT}/api/models" && systemctl --user is-active --quiet meshshelf \
-  || { echo "Erro: o servidor não subiu." >&2; journalctl --user -u meshshelf -n 20 --no-pager >&2; exit 1; }
-echo "Rodando em segundo plano. Logs: journalctl --user -u meshshelf -f | Parar: systemctl --user stop meshshelf"
+  || { echo "Error: the server did not start." >&2; journalctl --user -u meshshelf -n 20 --no-pager >&2; exit 1; }
+echo "Running in the background. Logs: journalctl --user -u meshshelf -f | Stop: ./service.sh stop"

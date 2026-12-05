@@ -32,7 +32,7 @@ export default function UploadModal({ onClose, onSaved }: { onClose: () => void;
     if (!file) return
     setError('')
     const format = file.name.split('.').pop()?.toLowerCase()
-    if (format !== 'stl' && format !== '3mf') return setError('Formato não suportado. Envie um arquivo .STL ou .3MF.')
+    if (format !== 'stl' && format !== '3mf') return setError('Unsupported format. Please upload an .STL or .3MF file.')
     setBusy(true)
     try {
       const m = loadModel(await file.arrayBuffer(), format)
@@ -43,9 +43,9 @@ export default function UploadModal({ onClose, onSaved }: { onClose: () => void;
       setName(file.name.replace(/\.(stl|3mf)$/i, ''))
     } catch (e) {
       setError(
-        e instanceof Error && e.message.startsWith('Seu navegador')
+        e instanceof Error && e.message.startsWith('Your browser')
           ? e.message
-          : 'Não foi possível ler o arquivo 3D. Verifique se ele não está corrompido.',
+          : 'Could not read the 3D file. Make sure it is not corrupted.',
       )
     } finally {
       setBusy(false)
@@ -76,13 +76,13 @@ export default function UploadModal({ onClose, onSaved }: { onClose: () => void;
         <div className="flex items-start justify-between border-b border-line py-5 pr-4 pl-6">
           <div>
             <h2 id="upload-title" className="text-lg leading-6 font-semibold">
-              {prep ? 'Confirmar novo modelo' : 'Adicionar modelo'}
+              {prep ? 'Confirm new model' : 'Add model'}
             </h2>
             <p className="mt-1 text-xs text-muted">
-              {prep ? 'Revise o nome e a miniatura antes de salvar.' : 'O arquivo fica salvo localmente no seu servidor.'}
+              {prep ? 'Review the name and thumbnail before saving.' : 'The file is stored locally on your server.'}
             </p>
           </div>
-          <button className={`${btn.base} ${btn.ghost} size-8 px-0`} onClick={onClose} disabled={busy} aria-label="Fechar">
+          <button className={`${btn.base} ${btn.ghost} size-8 px-0`} onClick={onClose} disabled={busy} aria-label="Close">
             <Icon name="close" className="size-[18px]" />
           </button>
         </div>
@@ -111,14 +111,14 @@ export default function UploadModal({ onClose, onSaved }: { onClose: () => void;
                 <Icon name="upload" className="size-[26px]" />
               </span>
               <span className="text-sm font-medium">
-                {busy ? 'Gerando miniatura…' : 'Arraste seu arquivo .STL ou .3MF aqui'}
+                {busy ? 'Generating thumbnail…' : 'Drag your .STL or .3MF file here'}
               </span>
-              <span className="text-sm text-accent underline">ou clique para selecionar</span>
+              <span className="text-sm text-accent underline">or click to browse</span>
               <span className="flex items-center gap-2">
                 <Badge format="stl" />
                 <Badge format="3mf" />
                 {/* shortcut: mirrors the default MAX_UPLOAD_MB; expose it from the API if it starts being changed */}
-                <span className="font-mono text-xs text-muted">· até 200 MB</span>
+                <span className="font-mono text-xs text-muted">· up to 200 MB</span>
               </span>
               <input
                 ref={input}
@@ -137,23 +137,23 @@ export default function UploadModal({ onClose, onSaved }: { onClose: () => void;
                 </span>
                 <span className="flex shrink-0 items-center gap-1.5 text-xs text-emerald-400">
                   <Icon name="check" className="size-3.5" />
-                  Arquivo válido
+                  Valid file
                 </span>
               </div>
 
               <div className="relative aspect-[16/10] overflow-hidden rounded-xl border border-line bg-thumb">
-                <img src={prep.thumbUrl} alt={`Miniatura de ${name}`} className="size-full object-contain" />
+                <img src={prep.thumbUrl} alt={`Thumbnail of ${name}`} className="size-full object-contain" />
                 <span className="absolute top-3 right-3">
                   <Badge format={prep.format} />
                 </span>
                 <span className="absolute bottom-3 left-3 flex items-center gap-1.5 rounded-md border border-line bg-bg/85 py-1 pr-2.5 pl-2 text-xs text-muted">
                   <Icon name="camera" className="size-3.5" />
-                  Miniatura isométrica gerada no navegador
+                  Isometric thumbnail generated in the browser
                 </span>
               </div>
 
               <label className="flex flex-col gap-2">
-                <span className="text-xs font-medium text-muted">Nome do modelo</span>
+                <span className="text-xs font-medium text-muted">Model name</span>
                 <span className="flex h-10 items-center gap-2 rounded-lg border border-line bg-bg px-3 focus-within:border-accent focus-within:shadow-[0_0_0_3px_rgba(249,115,22,0.18)]">
                   <input
                     value={name}
@@ -169,10 +169,10 @@ export default function UploadModal({ onClose, onSaved }: { onClose: () => void;
               <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {(
                   [
-                    ['Formato', <Badge format={prep.format} />],
-                    ['Tamanho', formatSize(prep.file.size)],
-                    ['Dimensões', prep.dims],
-                    ['Triângulos', prep.triangles.toLocaleString('pt-BR')],
+                    ['Format', <Badge format={prep.format} />],
+                    ['Size', formatSize(prep.file.size)],
+                    ['Dimensions', prep.dims],
+                    ['Triangles', prep.triangles.toLocaleString('en-US')],
                   ] as const
                 ).map(([label, value]) => (
                   <div key={label} className="flex flex-col gap-1.5 rounded-lg border border-line bg-bg px-3 py-2.5">
@@ -192,11 +192,11 @@ export default function UploadModal({ onClose, onSaved }: { onClose: () => void;
 
         <div className="flex justify-end gap-3 border-t border-line bg-surface px-6 py-4">
           <button className={`${btn.base} ${btn.secondary}`} onClick={onClose} disabled={busy}>
-            Cancelar
+            Cancel
           </button>
           <button className={`${btn.base} ${btn.primary}`} onClick={save} disabled={!prep || busy || !name.trim()}>
             <Icon name="check" />
-            {busy && prep ? 'Salvando…' : 'Salvar no Acervo'}
+            {busy && prep ? 'Saving…' : 'Save to Library'}
           </button>
         </div>
       </div>

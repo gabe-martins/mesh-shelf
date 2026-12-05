@@ -64,7 +64,7 @@ def save(upload: UploadFile, dest: Path, limit: int) -> int:
         while chunk := upload.file.read(1 << 20):
             size += len(chunk)
             if size > limit:
-                raise HTTPException(413, f"Arquivo excede o limite de {limit // (1024 * 1024)} MB.")
+                raise HTTPException(413, f"File exceeds the {limit // (1024 * 1024)} MB limit.")
             out.write(chunk)
     return size
 
@@ -82,7 +82,7 @@ def valid_model(path: Path, fmt: str, size: int) -> bool:
 def get_row(conn: sqlite3.Connection, mid: uuid.UUID) -> sqlite3.Row:
     row = conn.execute("SELECT * FROM models WHERE id = ?", (str(mid),)).fetchone()
     if not row:
-        raise HTTPException(404, "Modelo não encontrado.")
+        raise HTTPException(404, "Model not found.")
     return row
 
 
@@ -97,17 +97,17 @@ def create_model(file: UploadFile = File(...), thumbnail: UploadFile = File(...)
     original = Path(file.filename or "").name
     fmt = Path(original).suffix.lower().lstrip(".")
     if fmt not in FORMATS:
-        raise HTTPException(400, "Formato não suportado. Envie um arquivo .STL ou .3MF.")
+        raise HTTPException(400, "Unsupported format. Please upload an .STL or .3MF file.")
     mid = str(uuid.uuid4())
     mpath, tpath = model_path(mid, fmt), thumb_path(mid)
     try:
         size = save(file, mpath, MAX_UPLOAD)
         if not valid_model(mpath, fmt, size):
-            raise HTTPException(400, f"Arquivo .{fmt.upper()} inválido ou corrompido.")
+            raise HTTPException(400, f"Invalid or corrupted .{fmt.upper()} file.")
         save(thumbnail, tpath, MAX_THUMB)
         head = tpath.open("rb").read(12)
         if head[:4] != b"RIFF" or head[8:12] != b"WEBP":
-            raise HTTPException(400, "Miniatura inválida (esperado WebP).")
+            raise HTTPException(400, "Invalid thumbnail (WebP expected).")
         row = {
             "id": mid,
             "name": (name.strip() or Path(original).stem)[:200],
@@ -141,7 +141,7 @@ class Rename(BaseModel):
 def rename_model(mid: uuid.UUID, body: Rename):
     name = body.name.strip()[:200]
     if not name:
-        raise HTTPException(400, "O nome não pode ficar vazio.")
+        raise HTTPException(400, "Name cannot be empty.")
     with closing(db()) as conn, conn:
         get_row(conn, mid)
         conn.execute("UPDATE models SET name = ? WHERE id = ?", (name, str(mid)))

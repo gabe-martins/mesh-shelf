@@ -16,5 +16,5 @@ Self-hosted local catalog for 3D-print models (`.stl`, `.3mf`): gallery, upload 
 - `.claude/skills/threejs-model-viewer/SKILL.md` — loaders, centering/framing, material/lights, dispose.
 - `.claude/skills/client-thumbnail-renderer/SKILL.md` — thumbnails rendered in the browser only.
 - `.claude/skills/local-fs-sqlite/SKILL.md` — UUID filenames, atomic upload/delete.
-- `.claude/skills/mvp-gallery-ui/SKILL.md` — Figma is the spec, PT-BR copy, no scope creep.
+- `.claude/skills/mvp-gallery-ui/SKILL.md` — Figma is the spec, en-US copy, no scope creep.
 - `.claude/skills/bare-metal-runner/SKILL.md` — no Docker, bind 0.0.0.0.

@@ -5,7 +5,7 @@ import { Badge, Icon, Logo, btn } from './ui'
 import UploadModal from './UploadModal'
 
 const FILTERS: [label: string, value: Format | null][] = [
-  ['Todos', null],
+  ['All', null],
   ['.STL', 'stl'],
   ['.3MF', '3mf'],
 ]
@@ -56,8 +56,8 @@ export default function Gallery() {
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Buscar modelo por nome..."
-              aria-label="Buscar modelo por nome"
+              placeholder="Search models by name..."
+              aria-label="Search models by name"
               className="min-w-0 flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-muted"
             />
             <kbd className="hidden rounded border border-line bg-elevated px-1.5 py-0.5 font-mono text-xs text-muted lg:inline">
@@ -67,12 +67,12 @@ export default function Gallery() {
           <div className="flex justify-end">
             <button className={`${btn.base} ${btn.primary} hidden lg:inline-flex`} onClick={() => setUploading(true)}>
               <Icon name="plus" />
-              Adicionar Modelo
+              Add Model
             </button>
             <button
               className={`${btn.base} ${btn.primary} size-11 rounded-[10px] px-0 lg:hidden`}
               onClick={() => setUploading(true)}
-              aria-label="Adicionar Modelo"
+              aria-label="Add Model"
             >
               <Icon name="plus" />
             </button>
@@ -81,7 +81,7 @@ export default function Gallery() {
       </header>
 
       <div className="flex items-center justify-between px-4 pt-3.5 pb-3 lg:px-10 lg:pt-7 lg:pb-6">
-        <div className="flex gap-1.5 lg:gap-2" role="group" aria-label="Filtrar por formato">
+        <div className="flex gap-1.5 lg:gap-2" role="group" aria-label="Filter by format">
           {FILTERS.map(([label, value]) => (
             <button
               key={label}
@@ -98,8 +98,8 @@ export default function Gallery() {
           ))}
         </div>
         <p className="text-xs text-muted lg:text-sm">
-          <span className="font-mono text-fg">{total}</span> {total === 1 ? 'modelo' : 'modelos'}
-          <span className="hidden lg:inline"> {total === 1 ? 'salvo' : 'salvos'}</span>
+          <span className="font-mono text-fg">{total}</span> {total === 1 ? 'model' : 'models'}
+          <span className="hidden lg:inline"> {'saved'}</span>
         </p>
       </div>
 
@@ -107,7 +107,7 @@ export default function Gallery() {
         {error && <p className="py-16 text-center text-sm text-muted">{error}</p>}
         {models && !visible.length && (
           <p className="py-16 text-center text-sm text-muted">
-            {total ? 'Nenhum modelo encontrado.' : 'Nenhum modelo salvo ainda. Clique em “Adicionar Modelo”.'}
+            {total ? 'No models found.' : 'No models saved yet. Click “Add Model”.'}
           </p>
         )}
         <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-6">

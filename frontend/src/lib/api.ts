@@ -13,7 +13,7 @@ async function req(url: string, init?: RequestInit) {
   const r = await fetch(url, init)
   if (!r.ok) {
     const detail = (await r.json().catch(() => null))?.detail
-    throw new Error(typeof detail === 'string' ? detail : `Erro ${r.status} ao falar com o servidor.`)
+    throw new Error(typeof detail === 'string' ? detail : `Error ${r.status} while contacting the server.`)
   }
   return r
 }
@@ -39,10 +39,8 @@ export function renameModel(id: string, name: string): Promise<Model> {
   }).then((r) => r.json())
 }
 
-const MONTHS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez']
-export const formatDate = (iso: string) => {
-  const d = new Date(iso)
-  return `${String(d.getDate()).padStart(2, '0')} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`
-}
+// "Dec 04, 2026"
+export const formatDate = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })
 export const formatSize = (bytes: number) =>
   bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`

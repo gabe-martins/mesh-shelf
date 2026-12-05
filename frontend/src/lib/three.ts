@@ -88,7 +88,7 @@ export async function renderThumbnail(object: THREE.Object3D): Promise<Blob> {
     scene.remove(object)
     const blob = await new Promise<Blob | null>((ok) => renderer.domElement.toBlob(ok, 'image/webp', 0.9))
     // Browsers without WebP encoding silently fall back to PNG; the API only accepts WebP.
-    if (!blob || blob.type !== 'image/webp') throw new Error('Seu navegador não consegue gerar miniaturas WebP.')
+    if (!blob || blob.type !== 'image/webp') throw new Error('Your browser cannot generate WebP thumbnails.')
     return blob
   } finally {
     renderer.dispose()

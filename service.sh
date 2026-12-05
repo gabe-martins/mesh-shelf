@@ -6,14 +6,14 @@ cd "$(dirname "$0")"
 stop() {
   if systemctl --user is-active --quiet meshshelf; then
     systemctl --user stop meshshelf
-    echo "MeshShelf parado."
+    echo "MeshShelf stopped."
   else
-    echo "MeshShelf não está rodando em segundo plano."
+    echo "MeshShelf is not running in the background."
   fi
 }
 
 case "${1:-}" in
   stop) stop ;;
   restart) exec ./start.sh -d ;; # rebuilds, then replaces the running service
-  *) echo "Uso: $0 {stop|restart}" >&2; exit 2 ;;
+  *) echo "Usage: $0 {stop|restart}" >&2; exit 2 ;;
 esac

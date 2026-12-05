@@ -1,1 +1,65 @@
-# MESH-SHELF
+# MeshShelf
+
+**A digital shelf for your 3D printing models.**
+
+Anyone who prints in 3D ends up with dozens of files scattered across their computer, with names that say nothing, like `thumb_screw_M20.STL` or `STL - Standard - Size L - V4.stl`. To find out what each one is, you have to open them one by one.
+
+MeshShelf fixes that: it keeps all your models in one place, shows a picture of each one, and lets you spin the part in 3D right in your browser before sending it to print.
+
+![MeshShelf gallery](midia/01_galeria.jpg)
+
+## See it in action
+
+🎬 **[Watch the demo video](midia/meshshelf_apresentacao.mp4)**
+
+## What you can do
+
+### See all your models at once
+The home screen shows each model as a card with a picture, name, size and date. You recognize the part by how it looks, not by its file name.
+
+### Find things fast
+Type part of a name in the search box and the list filters instantly.
+
+![Searching for "suporte"](midia/02_busca.jpg)
+
+You can also show only one file type (`.STL` or `.3MF`).
+
+![Filter showing only 3MF files](midia/03_filtro_3mf.jpg)
+
+### Add a new model
+Click **Add Model** and drag the file into the window. MeshShelf creates the picture of the part on its own, shows its measurements, and only asks for an easy-to-remember name.
+
+![Add model window](midia/07_adicionar_modelo.jpg)
+
+### Inspect the part in 3D
+When you open a model, you can rotate, zoom and move the part with your mouse, or with your finger on a phone. The screen also shows the real measurements in millimeters and a button to download the original file.
+
+![3D viewer](midia/04_visualizador.jpg)
+
+![Rotated part in the viewer](midia/05_rotacao.jpg)
+
+**Wireframe** mode shows the part's "mesh", which helps you check that the file is well made before printing.
+
+![Wireframe mode](midia/06_wireframe.jpg)
+
+## Your files stay with you
+
+MeshShelf runs on your own computer. Nothing goes to the cloud and you don't need an account. Once it's on, any device in your home (like the phone next to your printer) can open the library in a browser.
+
+> ⚠️ There is no password: anyone on your network can view, add and delete models. Only use it on networks you trust.
+
+## How to turn it on
+
+On the computer that will store the models (Linux, with Python 3 and Node.js 20 or newer installed):
+
+```bash
+./start.sh -d          # start in the background
+./service.sh restart   # restart
+./service.sh stop      # stop
+```
+
+The address to open in your browser is shown on screen when it starts.
+
+---
+
+Technical details (architecture, API, storage rules): [TECHNICAL.md](TECHNICAL.md).

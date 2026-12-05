@@ -79,7 +79,7 @@ export default function Viewer({ id }: { id: string }) {
         three.current = { camera, controls, object: m.object, material: m.material, grid }
         setInfo({ dims: [m.size.x, m.size.z, m.size.y].map((v) => Math.round(v)).join('×') + ' mm', triangles: m.triangles })
       })
-      .catch(() => !disposed && setError('Não foi possível carregar o modelo 3D.'))
+      .catch(() => !disposed && setError('Could not load the 3D model.'))
 
     return () => {
       disposed = true
@@ -121,10 +121,10 @@ export default function Viewer({ id }: { id: string }) {
   }
 
   const tools: [IconName, string, boolean | null, () => void][] = [
-    ['center-camera', 'Centralizar Câmera', null, center],
+    ['center-camera', 'Center Camera', null, center],
     ['wireframe', 'Wireframe', wireframe, () => setWireframe(!wireframe)],
-    ['grid', 'Mostrar Grade', showGrid, () => setShowGrid(!showGrid)],
-    ['auto-rotate', 'Auto-Rotação', autoRotate, () => setAutoRotate(!autoRotate)],
+    ['grid', 'Show Grid', showGrid, () => setShowGrid(!showGrid)],
+    ['auto-rotate', 'Auto-Rotate', autoRotate, () => setAutoRotate(!autoRotate)],
   ]
   const glass = 'border border-line bg-elevated/78 backdrop-blur-[16px] shadow-[0_8px_24px_rgba(0,0,0,0.35)]'
 
@@ -134,15 +134,15 @@ export default function Viewer({ id }: { id: string }) {
 
       {!info && (
         <p className="absolute inset-0 flex items-center justify-center text-sm text-muted" role="status">
-          {error || 'Carregando modelo…'}
+          {error || 'Loading model…'}
         </p>
       )}
 
       <header className={`absolute top-3 right-3 left-3 flex items-center justify-between gap-3 rounded-xl p-2 lg:top-5 lg:right-6 lg:left-6 ${glass}`}>
         <div className="flex min-w-0 items-center gap-3">
-          <a href="#/" className={`${btn.base} ${btn.ghost} px-3`} aria-label="Voltar para galeria">
+          <a href="#/" className={`${btn.base} ${btn.ghost} px-3`} aria-label="Back to gallery">
             <Icon name="arrow-left" />
-            <span className="hidden md:inline">Voltar para galeria</span>
+            <span className="hidden md:inline">Back to gallery</span>
           </a>
           <span className="hidden h-6 w-px bg-line md:block" />
           <label className="flex min-w-0 items-center gap-2 rounded-md border border-dashed border-line px-2 py-1.5 focus-within:border-accent">
@@ -155,7 +155,7 @@ export default function Viewer({ id }: { id: string }) {
                 if (e.key === 'Escape') setTitle(model?.name ?? '')
               }}
               maxLength={200}
-              aria-label="Nome do modelo"
+              aria-label="Model name"
               size={Math.max(8, Math.min(title.length, 40))}
               className="min-w-0 bg-transparent text-sm font-medium outline-none"
             />
@@ -169,9 +169,9 @@ export default function Viewer({ id }: { id: string }) {
             </span>
           )}
         </div>
-        <a href={fileUrl(id)} download className={`${btn.base} ${btn.primary} shrink-0`} aria-label="Baixar Arquivo Original">
+        <a href={fileUrl(id)} download className={`${btn.base} ${btn.primary} shrink-0`} aria-label="Download Original File">
           <Icon name="download" />
-          <span className="hidden sm:inline">Baixar Arquivo Original</span>
+          <span className="hidden sm:inline">Download Original File</span>
         </a>
       </header>
 
@@ -184,7 +184,7 @@ export default function Viewer({ id }: { id: string }) {
       <div
         className={`absolute bottom-7 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-[14px] p-2 ${glass} bg-elevated/55 backdrop-blur-[20px]`}
         role="toolbar"
-        aria-label="Controles do visualizador"
+        aria-label="Viewer controls"
       >
         {tools.map(([icon, label, active, onClick], i) => (
           <span key={label} className="group relative flex items-center gap-1">
@@ -208,11 +208,11 @@ export default function Viewer({ id }: { id: string }) {
       </div>
 
       <p className="absolute bottom-7 left-6 hidden rounded-lg border border-line bg-bg/70 px-3 py-2 text-xs text-muted lg:block">
-        Arraste para girar • Scroll para zoom • Botão direito para mover
+        Drag to rotate • Scroll to zoom • Right-click to pan
       </p>
       {info && (
         <p className="absolute right-6 bottom-7 hidden rounded-lg border border-line bg-bg/70 px-3 py-2 font-mono text-xs text-muted lg:block">
-          {info.triangles.toLocaleString('pt-BR')} tri
+          {info.triangles.toLocaleString('en-US')} tri
         </p>
       )}
     </div>
