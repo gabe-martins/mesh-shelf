@@ -92,6 +92,7 @@ mesh-shelf/
   - grid at the base of the part;
   - controls: center camera, wireframe, show grid and auto-rotate;
   - title editable in place (PATCH);
+  - delete button with a confirmation dialog (Figma "06 - Delete Model"); after deleting it returns to the gallery;
   - everything is released with `dispose()` on exit.
 - **Search and filter:** done client-side over the full list.
 - **Responsive:** below 1024 px (Tailwind `lg`) it uses the mobile layout, with 2 columns.
@@ -156,7 +157,6 @@ There are no automated UI tests.
 ## Known limitations
 
 - **Safari:** may not generate WebP thumbnails. In that case the upload shows an error; use Chrome or Firefox.
-- **Delete:** exists only in the API, because the design has no button for it.
 - **Upload limit:** the "up to 200 MB" text in the UI is hard-coded and does not follow `MAX_UPLOAD_MB`.
 - **Viewer:** the orientation gizmo and zoom indicator from the design were not implemented.
 - **Pinned dependency:** `opentelemetry-api<1.46`, to work around an incompatibility with the current FastAPI. Details in `backend/requirements.txt`.

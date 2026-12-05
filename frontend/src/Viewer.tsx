@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { fileUrl, formatSize, getModel, renameModel, type Model } from './lib/api'
+import DeleteModal from './DeleteModal'
 import { addLights, disposeObject, frameCamera, loadModel } from './lib/three'
 import { Badge, Icon, btn, type IconName } from './ui'
 
@@ -26,6 +27,7 @@ export default function Viewer({ id }: { id: string }) {
   const [wireframe, setWireframe] = useState(false)
   const [showGrid, setShowGrid] = useState(true)
   const [autoRotate, setAutoRotate] = useState(false)
+  const [deleting, setDeleting] = useState(false)
 
   useEffect(() => {
     getModel(id)
@@ -169,10 +171,21 @@ export default function Viewer({ id }: { id: string }) {
             </span>
           )}
         </div>
-        <a href={fileUrl(id)} download className={`${btn.base} ${btn.primary} shrink-0`} aria-label="Download Original File">
-          <Icon name="download" />
-          <span className="hidden sm:inline">Download Original File</span>
-        </a>
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            className={`${btn.base} size-10 border border-line px-0 text-danger hover:bg-danger/12`}
+            onClick={() => setDeleting(true)}
+            disabled={!model}
+            aria-label="Delete model"
+            title="Delete model"
+          >
+            <Icon name="trash" />
+          </button>
+          <a href={fileUrl(id)} download className={`${btn.base} ${btn.primary}`} aria-label="Download Original File">
+            <Icon name="download" />
+            <span className="hidden sm:inline">Download Original File</span>
+          </a>
+        </div>
       </header>
 
       {info && error && (
@@ -215,6 +228,8 @@ export default function Viewer({ id }: { id: string }) {
           {info.triangles.toLocaleString('en-US')} tri
         </p>
       )}
+
+      {deleting && model && <DeleteModal model={model} onClose={() => setDeleting(false)} />}
     </div>
   )
 }

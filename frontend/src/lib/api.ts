@@ -31,6 +31,8 @@ export function createModel(file: File, thumbnail: Blob, name: string): Promise<
   return req('/api/models', { method: 'POST', body }).then((r) => r.json())
 }
 
+export const deleteModel = (id: string) => req(`/api/models/${id}`, { method: 'DELETE' })
+
 export function renameModel(id: string, name: string): Promise<Model> {
   return req(`/api/models/${id}`, {
     method: 'PATCH',

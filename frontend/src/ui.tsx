@@ -21,6 +21,10 @@ const ICONS = {
   camera:
     '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
+  trash:
+    '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/>',
+  'alert-triangle':
+    '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
 }
 export type IconName = keyof typeof ICONS
 
@@ -45,6 +49,7 @@ export const btn = {
   primary: 'bg-accent text-on-accent hover:bg-orange-400',
   secondary: 'border border-line bg-elevated text-fg hover:bg-line',
   ghost: 'text-muted hover:bg-elevated hover:text-fg',
+  danger: 'bg-danger text-fg hover:bg-red-400',
 }
 
 export function Badge({ format }: { format: Format }) {
