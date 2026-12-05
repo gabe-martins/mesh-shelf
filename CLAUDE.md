@@ -8,7 +8,7 @@ Self-hosted local catalog for 3D-print models (`.stl`, `.3mf`): gallery, upload 
 - `data/` — runtime only (gitignored): `models/`, `thumbnails/`, `catalog.db`.
 
 ## Commands
-- Run everything: `./start.sh` → http://0.0.0.0:<PORT> (`PORT` from `.env`, default 8000; `./start.sh -d` = background, `systemctl --user stop meshshelf` to stop)
+- Run everything: `./start.sh` → http://0.0.0.0:<PORT> (`PORT` from `.env`, default 8000; `./start.sh -d` = background, `./service.sh stop|restart` to control it)
 - Backend tests: `cd backend && .venv/bin/pip install -r requirements-dev.txt && .venv/bin/pytest -q`
 - Frontend check: `cd frontend && npm run build`
 

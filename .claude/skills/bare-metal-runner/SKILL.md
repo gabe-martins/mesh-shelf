@@ -10,4 +10,5 @@ description: Rules for running and deploying MeshShelf. Use when touching start.
 - Uvicorn binds `HOST=0.0.0.0` (default) and `PORT` (default 8000, overridden in `.env`) so other LAN devices (e.g. a phone next to the printer) can open it. FastAPI serves the built `frontend/dist` on the same port — one process, one port.
 - Config comes from `.env` (copy of `.env.example`): `HOST`, `PORT`, `DATA_DIR`, `MAX_UPLOAD_MB`. No other config system.
 - After renaming or moving the project folder, run `./start.sh -d`: it recreates the broken venv and repoints the service.
+- `./service.sh stop|restart` controls the background service; `restart` is `./start.sh -d`.
 - Dev mode: `uvicorn app:app --reload` in `backend/` + `npm run dev` in `frontend/` (Vite proxies `/api` to :8000).
