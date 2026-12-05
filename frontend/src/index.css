@@ -1,0 +1,24 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/jetbrains-mono";
+
+/* Tokens from Figma "00 - Design System" */
+@theme {
+  --color-bg: #0f1115;
+  --color-surface: #181b21;
+  --color-elevated: #20242c;
+  --color-thumb: #13161b;
+  --color-canvas: #0b0d10;
+  --color-line: #2a2f3a;
+  --color-accent: #f97316;
+  --color-accent2: #06b6d4;
+  --color-fg: #f3f4f6;
+  --color-muted: #9ca3af;
+  --color-on-accent: #0f1115;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+}
+
+body {
+  @apply bg-bg font-sans text-fg antialiased;
+}
