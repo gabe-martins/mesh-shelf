@@ -45,7 +45,7 @@ export function Icon({ name, className = 'size-5' }: { name: IconName; className
 }
 
 export const btn = {
-  base: 'inline-flex h-10 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40',
+  base: 'btn',
   primary: 'bg-accent text-on-accent hover:bg-orange-400',
   secondary: 'border border-line bg-elevated text-fg hover:bg-line',
   ghost: 'text-muted hover:bg-elevated hover:text-fg',

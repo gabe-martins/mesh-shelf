@@ -142,7 +142,7 @@ export default function Viewer({ id }: { id: string }) {
 
       <header className={`absolute top-3 right-3 left-3 flex items-center justify-between gap-3 rounded-xl p-2 lg:top-5 lg:right-6 lg:left-6 ${glass}`}>
         <div className="flex min-w-0 items-center gap-3">
-          <a href="#/" className={`${btn.base} ${btn.ghost} px-3`} aria-label="Back to gallery">
+          <a href="#/" className={`${btn.base} ${btn.ghost}`} aria-label="Back to gallery">
             <Icon name="arrow-left" />
             <span className="hidden md:inline">Back to gallery</span>
           </a>

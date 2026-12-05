@@ -23,3 +23,10 @@
 body {
   @apply bg-bg font-sans text-fg antialiased;
 }
+
+/* In the components layer so any utility on a button (hidden, size-11, px-0) overrides it. */
+@layer components {
+  .btn {
+    @apply inline-flex h-10 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40;
+  }
+}
