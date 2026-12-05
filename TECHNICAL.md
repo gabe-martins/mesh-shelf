@@ -48,7 +48,7 @@ mesh-shelf/
 │       ├── api.ts          # API client and formatters
 │       └── three.ts        # loading, centering, lights, thumbnail, dispose
 ├── data/                   # created at runtime (not in git)
-├── midia/                  # README screenshots and video
+├── midia/                  # README screenshots and demo GIF
 ├── .claude/skills/         # project rules by area
 ├── start.sh                # installs, builds and starts
 ├── service.sh              # stop | restart
@@ -160,4 +160,4 @@ There are no automated UI tests.
 - **Upload limit:** the "up to 200 MB" text in the UI is hard-coded and does not follow `MAX_UPLOAD_MB`.
 - **Viewer:** the orientation gizmo and zoom indicator from the design were not implemented.
 - **Pinned dependency:** `opentelemetry-api<1.46`, to work around an incompatibility with the current FastAPI. Details in `backend/requirements.txt`.
-- **Screenshots and video** in `midia/` were captured with the earlier Portuguese UI.
+- **Screenshots and demo GIF** in `midia/` were captured with the earlier Portuguese UI.

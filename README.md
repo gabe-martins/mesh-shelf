@@ -10,7 +10,7 @@ MeshShelf fixes that: it keeps all your models in one place, shows a picture of 
 
 ## See it in action
 
-🎬 **[Watch the demo video](midia/meshshelf_apresentacao.mp4)**
+![MeshShelf demo](midia/meshshelf_apresentacao.gif)
 
 ## What you can do
 
