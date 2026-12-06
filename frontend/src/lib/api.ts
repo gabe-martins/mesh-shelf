@@ -57,7 +57,7 @@ export type PrintSettingsInput = {
 }
 export type PrintSettings = PrintSettingsInput & { id: string; model_id: string; created_at: string }
 
-export type Printer = { brand: string; model: string; technology: string; default_nozzle: number | null }
+export type Printer = { id: number; brand: string; model: string; technology: string; default_nozzle: number | null }
 export const listPrinters = (): Promise<Printer[]> => req('/api/printers').then((r) => r.json())
 
 const json = (method: string, body: unknown): RequestInit => ({
@@ -72,6 +72,34 @@ export const savePrintSettings = (modelId: string, body: PrintSettingsInput, id?
   req(id ? `${settingsUrl(modelId)}/${id}` : settingsUrl(modelId), json(id ? 'PUT' : 'POST', body)).then((r) => r.json())
 export const deletePrintSettings = (modelId: string, id: string) =>
   req(`${settingsUrl(modelId)}/${id}`, { method: 'DELETE' })
+
+export type Gcode = {
+  id: string
+  model_id: string
+  printer_id: number | null
+  printer: string | null
+  label: string
+  original_filename: string
+  size_bytes: number
+  material: string | null
+  layer_height: number | null
+  estimated_time: string | null
+  filament_grams: number | null
+  slicer_name: string | null
+  notes: string | null
+  printed_at: string
+  created_at: string
+}
+export type GcodeInput = { label: string; printer_id: string; printed_at: string; notes: string }
+export const listGcodes = (modelId: string): Promise<Gcode[]> => req(`/api/models/${modelId}/gcodes`).then((r) => r.json())
+export function uploadGcode(modelId: string, file: File, fields: GcodeInput): Promise<Gcode> {
+  const body = new FormData()
+  body.append('file', file)
+  for (const [k, v] of Object.entries(fields)) if (v) body.append(k, v)
+  return req(`/api/models/${modelId}/gcodes`, { method: 'POST', body }).then((r) => r.json())
+}
+export const gcodeFileUrl = (id: string) => `/api/gcodes/${id}/file`
+export const deleteGcode = (id: string) => req(`/api/gcodes/${id}`, { method: 'DELETE' })
 
 // "Dec 04, 2026"
 export const formatDate = (iso: string) =>

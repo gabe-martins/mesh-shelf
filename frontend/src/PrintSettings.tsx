@@ -159,16 +159,31 @@ function SettingsCard({ s, onEdit, onDelete }: { s: PrintSettings; onEdit: () =>
   )
 }
 
-const box =
+export const box =
   'flex h-10 items-center gap-2 rounded-lg border border-line bg-bg px-3 focus-within:border-accent focus-within:shadow-[0_0_0_3px_rgba(249,115,22,0.18)]'
 
-function Field({ label, children, wide }: { label: string; children: ReactNode; wide?: boolean }) {
+export function Field({ label, children, wide }: { label: string; children: ReactNode; wide?: boolean }) {
   return (
     <label className={`flex flex-col gap-2 ${wide ? 'col-span-2' : ''}`}>
       <span className="text-xs font-medium text-muted">{label}</span>
       {children}
     </label>
   )
+}
+
+// Grouped by brand; also used by the G-code upload form.
+export function PrinterOptions({ printers, value }: { printers: Printer[]; value: (p: Printer) => string }) {
+  return [...new Set(printers.map((p) => p.brand))].map((brand) => (
+    <optgroup key={brand} label={brand} className="bg-elevated">
+      {printers
+        .filter((p) => p.brand === brand)
+        .map((p) => (
+          <option key={p.id} value={value(p)}>
+            {p.brand} {p.model}
+          </option>
+        ))}
+    </optgroup>
+  ))
 }
 
 function SettingsForm({
@@ -300,17 +315,7 @@ function SettingsForm({
                 <option value="" disabled className="bg-elevated">
                   {printers.length ? 'Choose a printer' : 'Loading…'}
                 </option>
-                {[...new Set(printers.map((p) => p.brand))].map((brand) => (
-                  <optgroup key={brand} label={brand} className="bg-elevated">
-                    {printers
-                      .filter((p) => p.brand === brand)
-                      .map((p) => (
-                        <option key={name(p)} value={name(p)}>
-                          {name(p)}
-                        </option>
-                      ))}
-                  </optgroup>
-                ))}
+                <PrinterOptions printers={printers} value={name} />
               </select>
               <Icon name="chevron-down" className="pointer-events-none size-4 text-muted" />
             </span>
