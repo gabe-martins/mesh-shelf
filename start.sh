@@ -1,7 +1,17 @@
 #!/usr/bin/env bash
-# Setup + run MeshShelf (frontend + backend) on bare metal (no Docker). Use -d for background. Rules: .claude/skills/bare-metal-runner.
+# Setup + run MeshShelf (frontend + backend) on bare metal (no Docker). Rules: .claude/skills/bare-metal-runner.
+# Usage: ./start.sh [--dev] [-d]   --dev = rebuild/reload on every code change, -d = background service.
 set -euo pipefail
 cd "$(dirname "$0")"
+
+dev=; bg=
+for a in "$@"; do
+  case "$a" in
+    --dev) dev=1 ;;
+    -d) bg=1 ;;
+    *) echo "Usage: $0 [--dev] [-d]" >&2; exit 2 ;;
+  esac
+done
 
 [ -f .env ] || cp .env.example .env
 # Load .env without overriding variables already set in the shell (e.g. PORT=9000 ./start.sh).
@@ -13,7 +23,7 @@ command -v npm >/dev/null || { echo "Error: npm (Node.js 20+) not found." >&2; e
 
 # --clear também recria um venv quebrado (ex.: pasta do projeto renomeada, caminhos absolutos).
 backend/.venv/bin/pip --version >/dev/null 2>&1 || python3 -m venv --clear backend/.venv
-backend/.venv/bin/pip install -q -r backend/requirements.txt
+backend/.venv/bin/pip install -q -r "backend/requirements${dev:+-dev}.txt"
 
 (cd frontend && npm ci --no-audit --no-fund && npm run build)
 
@@ -25,7 +35,13 @@ echo "  this computer:  http://localhost:${PORT}"
 [ -z "$ts" ] || echo "  Tailscale:      http://${ts}:${PORT}"
 
 server=("$PWD/backend/.venv/bin/uvicorn" app:app --app-dir backend --host "$HOST" --port "$PORT")
-[ "${1:-}" = -d ] || exec "${server[@]}"
+if [ -n "$dev" ]; then
+  echo "  dev mode: backend reloads on .py changes, frontend rebuilds on save (reload the page)."
+  # vite em segundo plano; o trap encerra o vite quando o uvicorn sai (Ctrl+C ou stop).
+  server=(bash -c 'frontend/node_modules/.bin/vite build --watch frontend & trap "kill $!" EXIT; "$@"' \
+    _ "${server[@]}" --reload --reload-dir "$PWD/backend")
+fi
+[ -n "$bg" ] || exec "${server[@]}"
 
 # -d: run in the background as a transient systemd user service.
 # shortcut: does not come back after a reboot; install a unit file with `systemctl --user enable` if needed.

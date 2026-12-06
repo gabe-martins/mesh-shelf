@@ -11,4 +11,4 @@ description: Rules for running and deploying MeshShelf. Use when touching start.
 - Config comes from `.env` (copy of `.env.example`): `HOST`, `PORT`, `DATA_DIR`, `MAX_UPLOAD_MB`. No other config system.
 - After renaming or moving the project folder, run `./start.sh -d`: it recreates the broken venv and repoints the service.
 - `./service.sh stop|restart` controls the background service; `restart` is `./start.sh -d`.
-- Dev mode: `uvicorn app:app --reload` in `backend/` + `npm run dev` in `frontend/` (Vite proxies `/api` to :8000).
+- Dev mode: `./start.sh --dev` (add `-d` for background) runs Uvicorn with `--reload` (backend `.py`) and `vite build --watch` (frontend) on the same port; reload the page to see frontend changes. Same `meshshelf` unit, so `./service.sh restart` returns to normal mode. For HMR instead: `uvicorn app:app --reload` in `backend/` + `npm run dev` in `frontend/` (Vite proxies `/api` to :8000).

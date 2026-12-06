@@ -117,6 +117,7 @@ Requirements: Linux, Python 3.10+, Node.js 20+.
 ```bash
 ./start.sh            # foreground (Ctrl+C to stop)
 ./start.sh -d         # background, systemd service "meshshelf"
+./start.sh --dev -d   # same, in dev mode (see below)
 ./service.sh restart  # rebuilds and restarts
 ./service.sh stop
 journalctl --user -u meshshelf -f   # logs
@@ -132,6 +133,13 @@ journalctl --user -u meshshelf -f   # logs
 The background service **does not come back on its own after a reboot**. After moving or renaming the folder, run `./start.sh -d` again to recreate the venv and point the service at the new path.
 
 ### Development
+
+`./start.sh --dev` (with or without `-d`) watches the code on the same port and URLs:
+- backend: Uvicorn `--reload` restarts on any `.py` change in `backend/`;
+- frontend: `vite build --watch` rebuilds `frontend/dist` on save; reload the page to see it (no hot reload);
+- it also installs `requirements-dev.txt` (adds `watchfiles`). `./service.sh restart` goes back to normal mode.
+
+For hot module reload, run the two servers by hand:
 
 ```bash
 cd backend && .venv/bin/uvicorn app:app --reload    # API on :8000
