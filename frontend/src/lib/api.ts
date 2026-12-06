@@ -57,6 +57,9 @@ export type PrintSettingsInput = {
 }
 export type PrintSettings = PrintSettingsInput & { id: string; model_id: string; created_at: string }
 
+export type Printer = { brand: string; model: string; technology: string; default_nozzle: number | null }
+export const listPrinters = (): Promise<Printer[]> => req('/api/printers').then((r) => r.json())
+
 const json = (method: string, body: unknown): RequestInit => ({
   method,
   headers: { 'Content-Type': 'application/json' },

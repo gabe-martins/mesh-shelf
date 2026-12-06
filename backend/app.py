@@ -1,4 +1,5 @@
 """MeshShelf API: local catalog of .stl/.3mf files stored on disk + SQLite."""
+import json
 import os
 import sqlite3
 import struct
@@ -19,6 +20,9 @@ MAX_UPLOAD = int(os.environ.get("MAX_UPLOAD_MB", "200")) * 1024 * 1024
 MAX_THUMB = 5 * 1024 * 1024
 DIST = ROOT / "frontend" / "dist"
 FORMATS = ("stl", "3mf")
+# shortcut: read once at startup, restart the server after editing the file.
+PRINTERS = json.loads((ROOT / "resources" / "printers.json").read_text())
+PRINTER_NAMES = {f"{p['brand']} {p['model']}" for p in PRINTERS}
 
 
 def db() -> sqlite3.Connection:
@@ -223,6 +227,13 @@ class PrintSettings(BaseModel):
     def strip(cls, v):
         return v.strip() if isinstance(v, str) else v
 
+    @field_validator("printer")
+    @classmethod
+    def known_printer(cls, v: str) -> str:
+        if v not in PRINTER_NAMES:
+            raise ValueError("Choose a printer from the list.")
+        return v
+
     @field_validator("link")
     @classmethod
     def http_only(cls, v: str) -> str:
@@ -231,6 +242,11 @@ class PrintSettings(BaseModel):
         if v and (u.scheme not in ("http", "https") or not u.netloc):
             raise ValueError("Link must be an http(s) URL.")
         return v
+
+
+@app.get("/api/printers")
+def list_printers():
+    return PRINTERS
 
 
 def get_setting(conn: sqlite3.Connection, mid: uuid.UUID, sid: uuid.UUID) -> sqlite3.Row:

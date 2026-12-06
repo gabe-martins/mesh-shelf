@@ -48,6 +48,7 @@ mesh-shelf/
 │   └── lib/
 │       ├── api.ts          # API client and formatters
 │       └── three.ts        # loading, centering, lights, thumbnail, dispose
+├── resources/printers.json # printer list offered in the print settings form
 ├── data/                   # created at runtime (not in git)
 ├── midia/                  # README screenshots and demo GIF
 ├── .claude/skills/         # project rules by area
@@ -67,6 +68,7 @@ mesh-shelf/
 | `DELETE` | `/api/models/{id}` | Removes the record, file and thumbnail |
 | `GET` | `/api/models/{id}/file` | Downloads the file with its original name |
 | `GET` | `/api/models/{id}/thumbnail` | WebP thumbnail |
+| `GET` | `/api/printers` | Printer list from `resources/printers.json` |
 | `GET` | `/api/models/{id}/print-settings` | Saved print settings, newest first |
 | `POST` | `/api/models/{id}/print-settings` | Saves one (JSON: printer, material, nozzle_mm, layer_mm, infill_pct, supports, nozzle_temp, bed_temp, notes, link) |
 | `PUT` | `/api/models/{id}/print-settings/{sid}` | Replaces one |
@@ -76,7 +78,7 @@ mesh-shelf/
 
 `models` table: `id`, `name`, `original_filename`, `format`, `size_bytes`, `created_at`.
 
-`print_settings` table: `id`, `model_id`, the fields above and `created_at`. Deleting a model deletes its print settings in the same transaction. `link` is optional and only `http(s)` URLs are accepted, because the UI renders it as a link.
+`print_settings` table: `id`, `model_id`, the fields above and `created_at`. Deleting a model deletes its print settings in the same transaction. `printer` must be `"<brand> <model>"` from `resources/printers.json` (edit the file and restart the server to change the list). `link` is optional and only `http(s)` URLs are accepted, because the UI renders it as a link.
 
 ## Storage and security
 

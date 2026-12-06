@@ -109,6 +109,7 @@ def test_print_settings_crud_and_cascade(client):
         {"link": "javascript:alert(1)"},
         {"link": "makerworld.com/x"},
         {"printer": "  "},
+        {"printer": "Unknown 3000"},
         {"infill_pct": 101},
         {"nozzle_mm": 0},
     ],
@@ -116,3 +117,8 @@ def test_print_settings_crud_and_cascade(client):
 def test_print_settings_validation(client, patch):
     mid = upload(client).json()["id"]
     assert client.post(f"/api/models/{mid}/print-settings", json={**SETTINGS, **patch}).status_code == 422
+
+
+def test_printers_list(client):
+    printers = client.get("/api/printers").json()
+    assert any(p["brand"] == "Bambu Lab" and p["model"] == "P1S" for p in printers)

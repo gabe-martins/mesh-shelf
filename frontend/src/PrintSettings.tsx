@@ -3,8 +3,10 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import {
   deletePrintSettings,
   formatDate,
+  listPrinters,
   listPrintSettings,
   savePrintSettings,
+  type Printer,
   type PrintSettings,
   type PrintSettingsInput,
 } from './lib/api'
@@ -183,8 +185,15 @@ function SettingsForm({
   const [form, setForm] = useState<Form>(() =>
     initial ? (Object.fromEntries(Object.keys(EMPTY).map((k) => [k, String(initial[k as keyof Form])])) as Form) : EMPTY,
   )
+  const [printers, setPrinters] = useState<Printer[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+
+  useEffect(() => {
+    listPrinters()
+      .then(setPrinters)
+      .catch((e: Error) => setError(e.message))
+  }, [])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !busy && onClose()
@@ -193,6 +202,11 @@ function SettingsForm({
   }, [busy, onClose])
 
   const set = (k: keyof Form) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value })
+  const name = (p: Printer) => `${p.brand} ${p.model}`
+  const pickPrinter = (e: { target: { value: string } }) => {
+    const nozzle = printers.find((p) => name(p) === e.target.value)?.default_nozzle
+    setForm({ ...form, printer: e.target.value, nozzle_mm: nozzle ? String(nozzle) : form.nozzle_mm })
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -274,18 +288,31 @@ function SettingsForm({
 
         <div className="grid gap-4 overflow-y-auto p-6 grid-cols-2">
           <p className={section}>Printer &amp; material</p>
-          <Field label="Printer">
+          <Field label="Printer" wide>
             <span className={box}>
-              <input
+              <select
                 value={form.printer}
-                onChange={set('printer')}
+                onChange={pickPrinter}
                 required
-                maxLength={100}
                 autoFocus
-                placeholder="Bambu Lab P1S"
-                className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted/60"
-              />
-              <Icon name="pencil" className="size-4 text-muted" />
+                className="min-w-0 flex-1 appearance-none bg-transparent text-sm outline-none"
+              >
+                <option value="" disabled className="bg-elevated">
+                  {printers.length ? 'Choose a printer' : 'Loading…'}
+                </option>
+                {[...new Set(printers.map((p) => p.brand))].map((brand) => (
+                  <optgroup key={brand} label={brand} className="bg-elevated">
+                    {printers
+                      .filter((p) => p.brand === brand)
+                      .map((p) => (
+                        <option key={name(p)} value={name(p)}>
+                          {name(p)}
+                        </option>
+                      ))}
+                  </optgroup>
+                ))}
+              </select>
+              <Icon name="chevron-down" className="pointer-events-none size-4 text-muted" />
             </span>
           </Field>
           <Field label="Material">{select('material', MATERIALS)}</Field>
