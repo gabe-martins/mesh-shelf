@@ -13,7 +13,9 @@ async function req(url: string, init?: RequestInit) {
   const r = await fetch(url, init)
   if (!r.ok) {
     const detail = (await r.json().catch(() => null))?.detail
-    throw new Error(typeof detail === 'string' ? detail : `Error ${r.status} while contacting the server.`)
+    // FastAPI validation errors (422) come as a list; show the first message.
+    const msg = typeof detail === 'string' ? detail : detail?.[0]?.msg?.replace(/^Value error, /, '')
+    throw new Error(msg || `Error ${r.status} while contacting the server.`)
   }
   return r
 }
@@ -40,6 +42,33 @@ export function renameModel(id: string, name: string): Promise<Model> {
     body: JSON.stringify({ name }),
   }).then((r) => r.json())
 }
+
+export type PrintSettingsInput = {
+  printer: string
+  material: string
+  nozzle_mm: number
+  layer_mm: number
+  infill_pct: number
+  supports: string
+  nozzle_temp: number
+  bed_temp: number
+  notes: string
+  link: string
+}
+export type PrintSettings = PrintSettingsInput & { id: string; model_id: string; created_at: string }
+
+const json = (method: string, body: unknown): RequestInit => ({
+  method,
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+})
+const settingsUrl = (modelId: string) => `/api/models/${modelId}/print-settings`
+export const listPrintSettings = (modelId: string): Promise<PrintSettings[]> =>
+  req(settingsUrl(modelId)).then((r) => r.json())
+export const savePrintSettings = (modelId: string, body: PrintSettingsInput, id?: string): Promise<PrintSettings> =>
+  req(id ? `${settingsUrl(modelId)}/${id}` : settingsUrl(modelId), json(id ? 'PUT' : 'POST', body)).then((r) => r.json())
+export const deletePrintSettings = (modelId: string, id: string) =>
+  req(`${settingsUrl(modelId)}/${id}`, { method: 'DELETE' })
 
 // "Dec 04, 2026"
 export const formatDate = (iso: string) =>

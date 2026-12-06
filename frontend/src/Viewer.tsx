@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { fileUrl, formatSize, getModel, renameModel, type Model } from './lib/api'
 import DeleteModal from './DeleteModal'
+import PrintSettingsPanel from './PrintSettings'
 import { addLights, disposeObject, frameCamera, loadModel } from './lib/three'
 import { Badge, Icon, btn, type IconName } from './ui'
 
@@ -28,6 +29,7 @@ export default function Viewer({ id }: { id: string }) {
   const [showGrid, setShowGrid] = useState(true)
   const [autoRotate, setAutoRotate] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [showSettings, setShowSettings] = useState(false)
 
   useEffect(() => {
     getModel(id)
@@ -173,6 +175,16 @@ export default function Viewer({ id }: { id: string }) {
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <button
+            className={`${btn.base} ${showSettings ? 'border border-accent/70 bg-elevated text-fg' : btn.secondary} max-sm:size-10 max-sm:px-0`}
+            onClick={() => setShowSettings(!showSettings)}
+            disabled={!model}
+            aria-label="Print Settings"
+            aria-expanded={showSettings}
+          >
+            <Icon name="sliders" />
+            <span className="hidden sm:inline">Print Settings</span>
+          </button>
+          <button
             className={`${btn.base} size-10 border border-line px-0 text-danger hover:bg-danger/12`}
             onClick={() => setDeleting(true)}
             disabled={!model}
@@ -229,6 +241,7 @@ export default function Viewer({ id }: { id: string }) {
         </p>
       )}
 
+      {showSettings && model && <PrintSettingsPanel modelId={model.id} onClose={() => setShowSettings(false)} />}
       {deleting && model && <DeleteModal model={model} onClose={() => setDeleting(false)} />}
     </div>
   )

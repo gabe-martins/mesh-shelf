@@ -6,11 +6,12 @@ import uuid
 from contextlib import asynccontextmanager, closing
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import urlparse
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = Path(os.environ.get("DATA_DIR") or ROOT / "data")
@@ -45,6 +46,22 @@ def init_storage() -> None:
                 original_filename TEXT NOT NULL,
                 format TEXT NOT NULL,
                 size_bytes INTEGER NOT NULL,
+                created_at TEXT NOT NULL)"""
+        )
+        conn.execute(
+            """CREATE TABLE IF NOT EXISTS print_settings (
+                id TEXT PRIMARY KEY,
+                model_id TEXT NOT NULL,
+                printer TEXT NOT NULL,
+                material TEXT NOT NULL,
+                nozzle_mm REAL NOT NULL,
+                layer_mm REAL NOT NULL,
+                infill_pct INTEGER NOT NULL,
+                supports TEXT NOT NULL,
+                nozzle_temp INTEGER NOT NULL,
+                bed_temp INTEGER NOT NULL,
+                notes TEXT NOT NULL,
+                link TEXT NOT NULL,
                 created_at TEXT NOT NULL)"""
         )
 
@@ -161,6 +178,7 @@ def delete_model(mid: uuid.UUID):
                     p.rename(tmp)
                     moved.append((p, tmp))
             with conn:
+                conn.execute("DELETE FROM print_settings WHERE model_id = ?", (row["id"],))
                 conn.execute("DELETE FROM models WHERE id = ?", (row["id"],))
         except BaseException:
             for p, tmp in moved:
@@ -186,6 +204,87 @@ def get_thumbnail(mid: uuid.UUID):
     with closing(db()) as conn:
         row = get_row(conn, mid)
     return FileResponse(thumb_path(row["id"]), media_type="image/webp")
+
+
+class PrintSettings(BaseModel):
+    printer: str = Field(min_length=1, max_length=100)
+    material: str = Field(min_length=1, max_length=50)
+    nozzle_mm: float = Field(gt=0, le=5)
+    layer_mm: float = Field(gt=0, le=5)
+    infill_pct: int = Field(ge=0, le=100)
+    supports: str = Field(min_length=1, max_length=50)
+    nozzle_temp: int = Field(ge=0, le=500)
+    bed_temp: int = Field(ge=0, le=200)
+    notes: str = Field("", max_length=2000)
+    link: str = Field("", max_length=500)
+
+    @field_validator("printer", "material", "supports", "notes", "link", mode="before")
+    @classmethod
+    def strip(cls, v):
+        return v.strip() if isinstance(v, str) else v
+
+    @field_validator("link")
+    @classmethod
+    def http_only(cls, v: str) -> str:
+        # The UI renders it as <a href>, so block javascript:, data:, etc.
+        u = urlparse(v)
+        if v and (u.scheme not in ("http", "https") or not u.netloc):
+            raise ValueError("Link must be an http(s) URL.")
+        return v
+
+
+def get_setting(conn: sqlite3.Connection, mid: uuid.UUID, sid: uuid.UUID) -> sqlite3.Row:
+    row = conn.execute(
+        "SELECT * FROM print_settings WHERE id = ? AND model_id = ?", (str(sid), str(mid))
+    ).fetchone()
+    if not row:
+        raise HTTPException(404, "Print settings not found.")
+    return row
+
+
+@app.get("/api/models/{mid}/print-settings")
+def list_print_settings(mid: uuid.UUID):
+    with closing(db()) as conn:
+        get_row(conn, mid)
+        rows = conn.execute(
+            "SELECT * FROM print_settings WHERE model_id = ? ORDER BY created_at DESC", (str(mid),)
+        )
+        return [dict(r) for r in rows]
+
+
+@app.post("/api/models/{mid}/print-settings", status_code=201)
+def create_print_settings(mid: uuid.UUID, body: PrintSettings):
+    row = {
+        "id": str(uuid.uuid4()),
+        "model_id": str(mid),
+        **body.model_dump(),
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    with closing(db()) as conn, conn:
+        get_row(conn, mid)
+        conn.execute(
+            f"INSERT INTO print_settings ({', '.join(row)}) VALUES ({', '.join(':' + k for k in row)})", row
+        )
+    return row
+
+
+@app.put("/api/models/{mid}/print-settings/{sid}")
+def update_print_settings(mid: uuid.UUID, sid: uuid.UUID, body: PrintSettings):
+    data = body.model_dump()
+    with closing(db()) as conn, conn:
+        get_setting(conn, mid, sid)
+        conn.execute(
+            f"UPDATE print_settings SET {', '.join(k + ' = :' + k for k in data)} WHERE id = :id",
+            {**data, "id": str(sid)},
+        )
+        return dict(get_setting(conn, mid, sid))
+
+
+@app.delete("/api/models/{mid}/print-settings/{sid}", status_code=204)
+def delete_print_settings(mid: uuid.UUID, sid: uuid.UUID):
+    with closing(db()) as conn, conn:
+        get_setting(conn, mid, sid)
+        conn.execute("DELETE FROM print_settings WHERE id = ?", (str(sid),))
 
 
 if DIST.is_dir():

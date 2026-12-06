@@ -69,3 +69,50 @@ def test_ascii_stl_and_bad_id(client):
     assert upload(client, data=b"solid cube\nendsolid cube\n").status_code == 201
     assert client.get("/api/models/../../etc/passwd").status_code == 404
     assert client.get("/api/models/not-a-uuid/file").status_code == 422
+
+
+SETTINGS = {
+    "printer": " Bambu Lab P1S ", "material": "PETG", "nozzle_mm": 0.4, "layer_mm": 0.2, "infill_pct": 20,
+    "supports": "Tree (auto)", "nozzle_temp": 240, "bed_temp": 80, "notes": "5 mm brim",
+    "link": "https://makerworld.com/en/models/48213",
+}
+
+
+def test_print_settings_crud_and_cascade(client):
+    mid = upload(client).json()["id"]
+    url = f"/api/models/{mid}/print-settings"
+    r = client.post(url, json=SETTINGS)
+    assert r.status_code == 201, r.text
+    s = r.json()
+    assert s["printer"] == "Bambu Lab P1S" and s["model_id"] == mid
+    assert [x["id"] for x in client.get(url).json()] == [s["id"]]
+
+    r = client.put(f"{url}/{s['id']}", json={**SETTINGS, "infill_pct": 15, "link": ""})
+    assert r.json()["infill_pct"] == 15 and r.json()["link"] == "" and r.json()["created_at"] == s["created_at"]
+
+    other = upload(client).json()["id"]  # a setting is only reachable through its own model
+    assert client.put(f"/api/models/{other}/print-settings/{s['id']}", json=SETTINGS).status_code == 404
+
+    assert client.delete(f"{url}/{s['id']}").status_code == 204
+    assert client.get(url).json() == []
+
+    client.post(url, json=SETTINGS)
+    assert client.delete(f"/api/models/{mid}").status_code == 204
+    with appmod.db() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM print_settings").fetchone()[0] == 0
+    assert client.get(url).status_code == 404
+
+
+@pytest.mark.parametrize(
+    "patch",
+    [
+        {"link": "javascript:alert(1)"},
+        {"link": "makerworld.com/x"},
+        {"printer": "  "},
+        {"infill_pct": 101},
+        {"nozzle_mm": 0},
+    ],
+)
+def test_print_settings_validation(client, patch):
+    mid = upload(client).json()["id"]
+    assert client.post(f"/api/models/{mid}/print-settings", json={**SETTINGS, **patch}).status_code == 422

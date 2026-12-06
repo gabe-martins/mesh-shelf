@@ -42,6 +42,9 @@ When you open a model, you can rotate, zoom and move the part with your mouse, o
 
 ![Wireframe mode](midia/06_wireframe.jpg)
 
+### Remember what worked
+Click **Print Settings** in the viewer to save the slicer settings that gave you a good print: printer, material, nozzle, layer height, infill, supports and temperatures, plus your own notes and a link to the model's page. Next time you print it, the answer is right there.
+
 ## Your files stay with you
 
 MeshShelf runs on your own computer. Nothing goes to the cloud and you don't need an account. Once it's on, any device in your home (like the phone next to your printer) can open the library in a browser.

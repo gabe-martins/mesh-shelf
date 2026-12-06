@@ -42,6 +42,7 @@ mesh-shelf/
 │   ├── Gallery.tsx         # gallery, search, filters
 │   ├── UploadModal.tsx     # dropzone → preview → save
 │   ├── Viewer.tsx          # 3D viewer
+│   ├── PrintSettings.tsx   # print settings panel and form
 │   ├── ui.tsx              # icons, buttons, badge, logo
 │   ├── index.css           # design tokens (@theme)
 │   └── lib/
@@ -66,10 +67,16 @@ mesh-shelf/
 | `DELETE` | `/api/models/{id}` | Removes the record, file and thumbnail |
 | `GET` | `/api/models/{id}/file` | Downloads the file with its original name |
 | `GET` | `/api/models/{id}/thumbnail` | WebP thumbnail |
+| `GET` | `/api/models/{id}/print-settings` | Saved print settings, newest first |
+| `POST` | `/api/models/{id}/print-settings` | Saves one (JSON: printer, material, nozzle_mm, layer_mm, infill_pct, supports, nozzle_temp, bed_temp, notes, link) |
+| `PUT` | `/api/models/{id}/print-settings/{sid}` | Replaces one |
+| `DELETE` | `/api/models/{id}/print-settings/{sid}` | Removes one |
 
 `id` is always a UUID; any other value returns 422. Error messages are in English.
 
 `models` table: `id`, `name`, `original_filename`, `format`, `size_bytes`, `created_at`.
+
+`print_settings` table: `id`, `model_id`, the fields above and `created_at`. Deleting a model deletes its print settings in the same transaction. `link` is optional and only `http(s)` URLs are accepted, because the UI renders it as a link.
 
 ## Storage and security
 
@@ -92,6 +99,7 @@ mesh-shelf/
   - grid at the base of the part;
   - controls: center camera, wireframe, show grid and auto-rotate;
   - title editable in place (PATCH);
+  - **Print Settings** panel (Figma 05 and 07): saved settings as cards with notes and the reference link (opens in a new tab); add, edit and delete;
   - delete button with a confirmation dialog (Figma "06 - Delete Model"); after deleting it returns to the gallery;
   - everything is released with `dispose()` on exit.
 - **Search and filter:** done client-side over the full list.
