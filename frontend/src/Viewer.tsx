@@ -2,8 +2,10 @@
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-import { fileUrl, formatSize, getModel, renameModel, type Model } from './lib/api'
+import { fileUrl, formatSize, getModel, listGcodes, renameModel, thumbUrl, type Gcode, type Model } from './lib/api'
 import DeleteModal from './DeleteModal'
+import GcodeGallery from './GcodeGallery'
+import PrintSettingsPanel from './PrintSettings'
 import { addLights, disposeObject, frameCamera, loadModel } from './lib/three'
 import { Badge, Icon, btn, type IconName } from './ui'
 
@@ -28,6 +30,15 @@ export default function Viewer({ id }: { id: string }) {
   const [showGrid, setShowGrid] = useState(true)
   const [autoRotate, setAutoRotate] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [showSettings, setShowSettings] = useState(false)
+  const [view, setView] = useState<'3d' | 'gcode'>('3d')
+  const [gcodes, setGcodes] = useState<Gcode[] | null>(null)
+
+  const loadGcodes = () =>
+    listGcodes(id)
+      .then(setGcodes)
+      .catch((e: Error) => setError(e.message))
+  useEffect(() => void loadGcodes(), [id])
 
   useEffect(() => {
     getModel(id)
@@ -140,7 +151,17 @@ export default function Viewer({ id }: { id: string }) {
         </p>
       )}
 
-      <header className={`absolute top-3 right-3 left-3 flex items-center justify-between gap-3 rounded-xl p-2 lg:top-5 lg:right-6 lg:left-6 ${glass}`}>
+      {view === 'gcode' && (
+        <GcodeGallery
+          modelId={id}
+          thumb={thumbUrl(id)}
+          items={gcodes}
+          onChange={loadGcodes}
+          onShow3D={() => setView('3d')}
+        />
+      )}
+
+      <header className={`absolute top-3 right-3 left-3 z-[2] flex items-center justify-between gap-3 rounded-xl p-2 lg:top-5 lg:right-6 lg:left-6 ${glass}`}>
         <div className="flex min-w-0 items-center gap-3">
           <a href="#/" className={`${btn.base} ${btn.ghost}`} aria-label="Back to gallery">
             <Icon name="arrow-left" />
@@ -172,6 +193,27 @@ export default function Viewer({ id }: { id: string }) {
           )}
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          <button
+            className={`${btn.base} ${view === 'gcode' ? 'border border-accent/70 bg-elevated text-fg' : btn.secondary} max-sm:size-10 max-sm:px-0`}
+            onClick={() => setView(view === 'gcode' ? '3d' : 'gcode')}
+            disabled={!model}
+            aria-label="G-code files"
+            aria-pressed={view === 'gcode'}
+          >
+            <Icon name="layers" />
+            <span className="hidden sm:inline">G-code</span>
+            {!!gcodes?.length && <span className="hidden font-mono text-xs text-muted sm:inline">{gcodes.length}</span>}
+          </button>
+          <button
+            className={`${btn.base} ${showSettings ? 'border border-accent/70 bg-elevated text-fg' : btn.secondary} max-sm:size-10 max-sm:px-0`}
+            onClick={() => setShowSettings(!showSettings)}
+            disabled={!model}
+            aria-label="Print Settings"
+            aria-expanded={showSettings}
+          >
+            <Icon name="sliders" />
+            <span className="hidden sm:inline">Print Settings</span>
+          </button>
           <button
             className={`${btn.base} size-10 border border-line px-0 text-danger hover:bg-danger/12`}
             onClick={() => setDeleting(true)}
@@ -229,6 +271,7 @@ export default function Viewer({ id }: { id: string }) {
         </p>
       )}
 
+      {showSettings && model && <PrintSettingsPanel modelId={model.id} onClose={() => setShowSettings(false)} />}
       {deleting && model && <DeleteModal model={model} onClose={() => setDeleting(false)} />}
     </div>
   )

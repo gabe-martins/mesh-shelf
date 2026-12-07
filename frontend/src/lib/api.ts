@@ -13,7 +13,9 @@ async function req(url: string, init?: RequestInit) {
   const r = await fetch(url, init)
   if (!r.ok) {
     const detail = (await r.json().catch(() => null))?.detail
-    throw new Error(typeof detail === 'string' ? detail : `Error ${r.status} while contacting the server.`)
+    // FastAPI validation errors (422) come as a list; show the first message.
+    const msg = typeof detail === 'string' ? detail : detail?.[0]?.msg?.replace(/^Value error, /, '')
+    throw new Error(msg || `Error ${r.status} while contacting the server.`)
   }
   return r
 }
@@ -40,6 +42,64 @@ export function renameModel(id: string, name: string): Promise<Model> {
     body: JSON.stringify({ name }),
   }).then((r) => r.json())
 }
+
+export type PrintSettingsInput = {
+  printer: string
+  material: string
+  nozzle_mm: number
+  layer_mm: number
+  infill_pct: number
+  supports: string
+  nozzle_temp: number
+  bed_temp: number
+  notes: string
+  link: string
+}
+export type PrintSettings = PrintSettingsInput & { id: string; model_id: string; created_at: string }
+
+export type Printer = { id: number; brand: string; model: string; technology: string; default_nozzle: number | null }
+export const listPrinters = (): Promise<Printer[]> => req('/api/printers').then((r) => r.json())
+
+const json = (method: string, body: unknown): RequestInit => ({
+  method,
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+})
+const settingsUrl = (modelId: string) => `/api/models/${modelId}/print-settings`
+export const listPrintSettings = (modelId: string): Promise<PrintSettings[]> =>
+  req(settingsUrl(modelId)).then((r) => r.json())
+export const savePrintSettings = (modelId: string, body: PrintSettingsInput, id?: string): Promise<PrintSettings> =>
+  req(id ? `${settingsUrl(modelId)}/${id}` : settingsUrl(modelId), json(id ? 'PUT' : 'POST', body)).then((r) => r.json())
+export const deletePrintSettings = (modelId: string, id: string) =>
+  req(`${settingsUrl(modelId)}/${id}`, { method: 'DELETE' })
+
+export type Gcode = {
+  id: string
+  model_id: string
+  printer_id: number | null
+  printer: string | null
+  label: string
+  original_filename: string
+  size_bytes: number
+  material: string | null
+  layer_height: number | null
+  estimated_time: string | null
+  filament_grams: number | null
+  slicer_name: string | null
+  notes: string | null
+  printed_at: string
+  created_at: string
+}
+export type GcodeInput = { label: string; printer_id: string; printed_at: string; notes: string }
+export const listGcodes = (modelId: string): Promise<Gcode[]> => req(`/api/models/${modelId}/gcodes`).then((r) => r.json())
+export function uploadGcode(modelId: string, file: File, fields: GcodeInput): Promise<Gcode> {
+  const body = new FormData()
+  body.append('file', file)
+  for (const [k, v] of Object.entries(fields)) if (v) body.append(k, v)
+  return req(`/api/models/${modelId}/gcodes`, { method: 'POST', body }).then((r) => r.json())
+}
+export const gcodeFileUrl = (id: string) => `/api/gcodes/${id}/file`
+export const deleteGcode = (id: string) => req(`/api/gcodes/${id}`, { method: 'DELETE' })
 
 // "Dec 04, 2026"
 export const formatDate = (iso: string) =>
