@@ -118,6 +118,7 @@ mesh-shelf/
   - everything is released with `dispose()` on exit.
 - **Search and filter:** done client-side over the full list.
 - **Responsive:** below 1024 px (Tailwind `lg`) it uses the mobile layout, with 2 columns.
+- **Theme:** dark by default; the sun/moon button switches to light and the choice is kept in the browser (`localStorage`). On phones the button is in the gallery only.
 - **Copy:** all visible text is US English. Dates are shown as `Dec 04, 2026`.
 - **Design:** follows Figma file `LclWoTaZDgRVidTTzX5Zr8`. Color and font tokens live only once, in `frontend/src/index.css`.
 

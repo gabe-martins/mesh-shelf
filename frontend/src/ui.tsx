@@ -1,4 +1,5 @@
 // Small shared UI bits matching the Figma components (Button, Badge, Icon, Logo).
+import { useState } from 'react'
 import type { Format } from './lib/api'
 
 // Lucide paths, same set as the Figma "Ícones" group.
@@ -30,6 +31,8 @@ const ICONS = {
   'chevron-down': '<path d="m6 9 6 6 6-6"/>',
   layers:
     '<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
   clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
   'alert-triangle':
     '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
@@ -56,8 +59,8 @@ export const btn = {
   base: 'btn',
   primary: 'bg-accent text-on-accent hover:bg-orange-400',
   secondary: 'border border-line bg-elevated text-fg hover:bg-line',
-  ghost: 'text-muted hover:bg-elevated hover:text-fg',
-  danger: 'bg-danger text-fg hover:bg-red-400',
+  ghost: 'text-muted hover:bg-elevated hover:text-fg light:hover:bg-bg',
+  danger: 'bg-danger text-white hover:bg-red-400',
 }
 
 export function Badge({ format }: { format: Format }) {
@@ -66,6 +69,25 @@ export function Badge({ format }: { format: Format }) {
     <span className={`rounded-md border bg-bg/85 px-2 py-[3px] font-mono text-[11px] leading-[14px] font-bold ${color}`}>
       {format.toUpperCase()}
     </span>
+  )
+}
+
+// index.html applies the stored theme before first paint.
+export function ThemeToggle({ onToggle, className = '' }: { onToggle?: () => void; className?: string }) {
+  const [light, setLight] = useState(document.documentElement.dataset.theme === 'light')
+  const label = `Switch to ${light ? 'dark' : 'light'} theme`
+  function toggle() {
+    const theme = light ? 'dark' : 'light'
+    document.documentElement.dataset.theme = theme
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', light ? '#0F1115' : '#F4F5F7')
+    localStorage.setItem('theme', theme)
+    setLight(!light)
+    onToggle?.()
+  }
+  return (
+    <button className={`${btn.base} ${btn.secondary} px-0 ${className}`} onClick={toggle} aria-label={label} title={label}>
+      <Icon name={light ? 'moon' : 'sun'} />
+    </button>
   )
 }
 

@@ -26,13 +26,13 @@ export default function DeleteModal({ model, onClose }: { model: Model; onClose:
   }
 
   return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-[#050608]/72 p-4 backdrop-blur-[6px]">
+    <div className="fixed inset-0 z-20 flex items-center justify-center bg-scrim p-4 backdrop-blur-[6px]">
       <div
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="delete-title"
         aria-describedby="delete-desc"
-        className="flex w-full max-w-[440px] flex-col overflow-hidden rounded-2xl border border-line bg-elevated shadow-[0_24px_64px_rgba(0,0,0,0.55)]"
+        className="flex w-full max-w-[440px] flex-col overflow-hidden rounded-2xl border border-line bg-elevated shadow-[0_24px_64px_color-mix(in_srgb,var(--color-shadow)_55%,transparent)]"
       >
         <div className="flex flex-col gap-4 px-6 pt-7 pb-6">
           <span className="flex size-12 items-center justify-center rounded-full bg-danger/14 text-danger">

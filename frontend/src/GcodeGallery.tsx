@@ -73,7 +73,7 @@ export default function GcodeGallery({
                 <Icon name="wireframe" className="size-4" />
                 3D View
               </button>
-              <button role="tab" aria-selected="true" className={`${tab} bg-elevated text-fg`}>
+              <button role="tab" aria-selected="true" className={`${tab} bg-elevated text-fg light:bg-bg`}>
                 <Icon name="layers" className="size-4 text-accent" />
                 G-code
                 <span className="rounded-md bg-accent/16 px-1.5 font-mono text-[11px] leading-4 text-accent">
@@ -257,13 +257,13 @@ function UploadForm({
 
   const input = 'min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted/60'
   return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-[#050608]/72 p-4 backdrop-blur-[6px]">
+    <div className="fixed inset-0 z-20 flex items-center justify-center bg-scrim p-4 backdrop-blur-[6px]">
       <form
         onSubmit={submit}
         role="dialog"
         aria-modal="true"
         aria-labelledby="gcode-title"
-        className="flex max-h-full w-full max-w-[560px] flex-col overflow-hidden rounded-2xl border border-line bg-elevated shadow-[0_24px_64px_rgba(0,0,0,0.55)]"
+        className="flex max-h-full w-full max-w-[560px] flex-col overflow-hidden rounded-2xl border border-line bg-elevated shadow-[0_24px_64px_color-mix(in_srgb,var(--color-shadow)_55%,transparent)]"
       >
         <div className="flex items-start justify-between border-b border-line py-5 pr-4 pl-6">
           <div>
@@ -320,7 +320,7 @@ function UploadForm({
                 onChange={set('printed_at')}
                 required
                 max={today}
-                className={`${input} font-mono [color-scheme:dark]`}
+                className={`${input} font-mono`}
               />
             </span>
           </Field>
