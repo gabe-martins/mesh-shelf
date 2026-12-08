@@ -16,8 +16,42 @@
   --color-fg: #f3f4f6;
   --color-muted: #9ca3af;
   --color-on-accent: #0f1115;
+  --color-scrim: rgb(5 6 8 / 0.72);
+  --color-shadow: #000;
+  --color-glow: #171b21;
+  --color-grid: #2e343f;
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+}
+
+@custom-variant light (&:where([data-theme="light"] *));
+
+:root {
+  color-scheme: dark;
+}
+
+/* Figma "MeshShelf Tokens · Light"; the red/orange/violet shades are darkened for contrast on white. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-bg: #f4f5f7;
+  --color-surface: #ffffff;
+  --color-elevated: #ffffff;
+  --color-thumb: #eef0f3;
+  --color-canvas: #e9ecf0;
+  --color-line: #d8dce3;
+  --color-accent: #c2410c;
+  --color-danger: #dc2626;
+  --color-accent2: #0e7490;
+  --color-fg: #111827;
+  --color-muted: #545d6b;
+  --color-on-accent: #ffffff;
+  --color-scrim: rgb(15 23 42 / 0.35);
+  --color-shadow: rgb(15 23 42 / 0.28);
+  --color-glow: #ffffff;
+  --color-grid: #c3c9d2;
+  --color-orange-400: #9a3412;
+  --color-red-400: #b91c1c;
+  --color-violet-300: #6d28d9;
 }
 
 body {

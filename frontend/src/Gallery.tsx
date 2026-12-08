@@ -1,7 +1,7 @@
 // Figma "01 - Galeria Principal" (lg+) and "04 - Responsivo Mobile" (below lg).
 import { useEffect, useRef, useState } from 'react'
 import { formatDate, formatSize, listModels, thumbUrl, type Format, type Model } from './lib/api'
-import { Badge, Icon, Logo, btn } from './ui'
+import { Badge, Icon, Logo, ThemeToggle, btn } from './ui'
 import UploadModal from './UploadModal'
 
 const FILTERS: [label: string, value: Format | null][] = [
@@ -64,7 +64,8 @@ export default function Gallery() {
               /
             </kbd>
           </label>
-          <div className="flex justify-end">
+          <div className="flex justify-end gap-2">
+            <ThemeToggle className="size-11 rounded-[10px] lg:size-10 lg:rounded-lg" />
             <button className={`${btn.base} ${btn.primary} hidden lg:inline-flex`} onClick={() => setUploading(true)}>
               <Icon name="plus" />
               Add Model
@@ -136,7 +137,7 @@ function ModelCard({ model }: { model: Model }) {
   return (
     <a
       href={`#/modelo/${model.id}`}
-      className="group flex h-full flex-col overflow-hidden rounded-xl border border-line bg-surface transition hover:border-accent/80 hover:bg-elevated hover:shadow-[0_12px_24px_-6px_rgba(0,0,0,0.45)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      className="group flex h-full flex-col overflow-hidden rounded-xl border border-line bg-surface transition hover:border-accent/80 hover:bg-elevated hover:shadow-[0_12px_24px_-6px_color-mix(in_srgb,var(--color-shadow)_45%,transparent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
     >
       <div className="relative aspect-[16/10] bg-thumb">
         <img src={thumbUrl(model.id)} alt="" loading="lazy" className="size-full object-contain" />

@@ -55,7 +55,7 @@ export default function PrintSettingsPanel({ modelId, onClose }: { modelId: stri
     <>
       <aside
         aria-label="Print settings"
-        className="absolute top-[76px] right-3 left-3 z-10 flex max-h-[calc(100%-176px)] flex-col gap-3 overflow-y-auto rounded-2xl border border-line bg-elevated/78 p-4 shadow-[0_8px_24px_rgba(0,0,0,0.35)] backdrop-blur-[16px] lg:top-[88px] lg:right-6 lg:left-auto lg:max-h-[calc(100%-188px)] lg:w-[384px]"
+        className="absolute top-[76px] right-3 left-3 z-10 flex max-h-[calc(100%-176px)] flex-col gap-3 overflow-y-auto rounded-2xl border border-line bg-elevated/78 p-4 shadow-[0_8px_24px_color-mix(in_srgb,var(--color-shadow)_35%,transparent)] backdrop-blur-[16px] lg:top-[88px] lg:right-6 lg:left-auto lg:max-h-[calc(100%-188px)] lg:w-[384px]"
       >
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
@@ -136,7 +136,7 @@ function SettingsCard({ s, onEdit, onDelete }: { s: PrintSettings; onEdit: () =>
       </div>
       <dl className="grid grid-cols-3 gap-1.5">
         {specs.map(([label, value]) => (
-          <div key={label} className="flex min-w-0 flex-col gap-0.5 rounded-lg bg-elevated px-2 py-2 sm:px-2.5">
+          <div key={label} className="flex min-w-0 flex-col gap-0.5 rounded-lg bg-elevated px-2 py-2 sm:px-2.5 light:bg-bg">
             <dt className="truncate text-[11px] font-medium text-muted uppercase sm:tracking-wide">{label}</dt>
             <dd className="truncate font-mono text-[13px] font-medium">{value}</dd>
           </div>
@@ -275,13 +275,13 @@ function SettingsForm({
   const section = 'text-[11px] font-semibold tracking-wider text-muted uppercase col-span-2'
 
   return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-[#050608]/72 p-4 backdrop-blur-[6px]">
+    <div className="fixed inset-0 z-20 flex items-center justify-center bg-scrim p-4 backdrop-blur-[6px]">
       <form
         onSubmit={submit}
         role="dialog"
         aria-modal="true"
         aria-labelledby="settings-title"
-        className="flex max-h-full w-full max-w-[560px] flex-col overflow-hidden rounded-2xl border border-line bg-elevated shadow-[0_24px_64px_rgba(0,0,0,0.55)]"
+        className="flex max-h-full w-full max-w-[560px] flex-col overflow-hidden rounded-2xl border border-line bg-elevated shadow-[0_24px_64px_color-mix(in_srgb,var(--color-shadow)_55%,transparent)]"
       >
         <div className="flex items-start justify-between border-b border-line py-5 pr-4 pl-6">
           <div>

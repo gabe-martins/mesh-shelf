@@ -66,12 +66,12 @@ export default function UploadModal({ onClose, onSaved }: { onClose: () => void;
   }
 
   return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-[#050608]/72 p-4 backdrop-blur-[6px]">
+    <div className="fixed inset-0 z-20 flex items-center justify-center bg-scrim p-4 backdrop-blur-[6px]">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="upload-title"
-        className="flex max-h-full w-full max-w-[560px] flex-col overflow-hidden rounded-2xl border border-line bg-elevated shadow-[0_24px_64px_rgba(0,0,0,0.55)]"
+        className="flex max-h-full w-full max-w-[560px] flex-col overflow-hidden rounded-2xl border border-line bg-elevated shadow-[0_24px_64px_color-mix(in_srgb,var(--color-shadow)_55%,transparent)]"
       >
         <div className="flex items-start justify-between border-b border-line py-5 pr-4 pl-6">
           <div>

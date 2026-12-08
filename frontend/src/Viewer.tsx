@@ -7,7 +7,7 @@ import DeleteModal from './DeleteModal'
 import GcodeGallery from './GcodeGallery'
 import PrintSettingsPanel from './PrintSettings'
 import { addLights, disposeObject, frameCamera, loadModel } from './lib/three'
-import { Badge, Icon, btn, type IconName } from './ui'
+import { Badge, Icon, ThemeToggle, btn, type IconName } from './ui'
 
 type Scene3D = {
   camera: THREE.PerspectiveCamera
@@ -18,6 +18,11 @@ type Scene3D = {
 }
 
 const VIEW_DIR = new THREE.Vector3(1, 0.8, 1.2)
+
+const paintGrid = (grid: THREE.GridHelper) =>
+  (grid.material as THREE.LineBasicMaterial).color.set(
+    getComputedStyle(document.documentElement).getPropertyValue('--color-grid').trim(),
+  )
 
 export default function Viewer({ id }: { id: string }) {
   const mount = useRef<HTMLDivElement>(null)
@@ -85,7 +90,9 @@ export default function Viewer({ id }: { id: string }) {
         if (disposed) return
         const m = loadModel(buf, format)
         const span = Math.max(m.size.x, m.size.z) * 3
-        const grid = new THREE.GridHelper(span, 24, 0x3a4150, 0x2a2f3a)
+        const grid = new THREE.GridHelper(span, 24)
+        ;(grid.material as THREE.LineBasicMaterial).vertexColors = false // one color, taken from the theme
+        paintGrid(grid)
         grid.position.y = -m.size.y / 2
         scene.add(m.object, grid)
         controls.target.copy(frameCamera(camera, m.object, VIEW_DIR))
@@ -139,10 +146,10 @@ export default function Viewer({ id }: { id: string }) {
     ['grid', 'Show Grid', showGrid, () => setShowGrid(!showGrid)],
     ['auto-rotate', 'Auto-Rotate', autoRotate, () => setAutoRotate(!autoRotate)],
   ]
-  const glass = 'border border-line bg-elevated/78 backdrop-blur-[16px] shadow-[0_8px_24px_rgba(0,0,0,0.35)]'
+  const glass = 'border border-line bg-elevated/78 backdrop-blur-[16px] shadow-[0_8px_24px_color-mix(in_srgb,var(--color-shadow)_35%,transparent)]'
 
   return (
-    <div className="fixed inset-0 bg-canvas bg-[radial-gradient(ellipse_at_center,#171b21_0%,#0b0d10_70%)]">
+    <div className="fixed inset-0 bg-canvas bg-[radial-gradient(ellipse_at_center,var(--color-glow)_0%,var(--color-canvas)_70%)]">
       <div ref={mount} className="absolute inset-0" />
 
       {!info && (
@@ -223,6 +230,7 @@ export default function Viewer({ id }: { id: string }) {
           >
             <Icon name="trash" />
           </button>
+          <ThemeToggle className="size-10 max-sm:hidden" onToggle={() => three.current && paintGrid(three.current.grid)} />
           <a href={fileUrl(id)} download className={`${btn.base} ${btn.primary}`} aria-label="Download Original File">
             <Icon name="download" />
             <span className="hidden sm:inline">Download Original File</span>
@@ -250,12 +258,12 @@ export default function Viewer({ id }: { id: string }) {
               aria-pressed={active ?? undefined}
               disabled={!info}
               className={`flex size-10 items-center justify-center rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40 ${
-                active ? 'bg-accent/16 text-accent' : 'text-fg hover:bg-white/6'
+                active ? 'bg-accent/16 text-accent' : 'text-fg hover:bg-fg/6'
               }`}
             >
               <Icon name={icon} />
             </button>
-            <span className="pointer-events-none absolute bottom-full left-1/2 mb-2.5 hidden -translate-x-1/2 rounded-md border border-line bg-elevated px-2.5 py-1.5 text-xs font-medium whitespace-nowrap shadow-[0_4px_12px_rgba(0,0,0,0.4)] group-hover:block group-has-focus-visible:block">
+            <span className="pointer-events-none absolute bottom-full left-1/2 mb-2.5 hidden -translate-x-1/2 rounded-md border border-line bg-elevated px-2.5 py-1.5 text-xs font-medium whitespace-nowrap shadow-[0_4px_12px_color-mix(in_srgb,var(--color-shadow)_40%,transparent)] group-hover:block group-has-focus-visible:block">
               {label}
             </span>
           </span>
