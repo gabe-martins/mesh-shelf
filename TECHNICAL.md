@@ -83,7 +83,11 @@ mesh-shelf/
 | `GET` | `/api/models/{id}/gcodes` | G-code files, most recently printed first |
 | `POST` | `/api/models/{id}/gcodes` | Multipart upload: `file` (.gcode), optional `label`, `printer_id`, `printed_at` (YYYY-MM-DD, default today), `notes` |
 | `GET` | `/api/gcodes/{gid}/file` | Downloads the G-code with its original name |
-| `DELETE` | `/api/gcodes/{gid}` | Removes the record and the file |
+| `DELETE` | `/api/gcodes/{gid}` | Removes the record and the file (costs linked to it keep existing, unlinked) |
+| `GET` | `/api/gcodes` | Every G-code with `model_name`, `filament_grams`, `estimated_time` (calculator quick fill) |
+| `GET` | `/api/models/{id}/costs` | Saved cost quotes, newest first |
+| `POST` | `/api/models/{id}/costs` | Saves one: `label`, optional `gcode_id` (must belong to the model), and the 8 calculator inputs |
+| `DELETE` | `/api/costs/{cid}` | Removes one |
 
 `id` is always a UUID; any other value returns 422. Error messages are in English.
 
@@ -94,6 +98,8 @@ mesh-shelf/
 `folders` table: `id`, `name` (unique, case-insensitive), `created_at`. Flat on purpose: there is no parent column. `models.folder_id` is added by a startup migration (`ALTER TABLE` only if missing) and is `NULL` for models outside any folder; files on disk are not affected by folders.
 
 `printers` table: seeded from `resources/printers.json` on startup (upsert by brand + model, so ids stay stable). `/api/printers` returns only the printers still in the file, with their `id`.
+
+`model_costs` table: only the calculator **inputs** (`weight_g`, `filament_price_kg`, `hours`, `power_w`, `energy_kwh_price`, `failure_pct`, `margin_pct`, `wear_per_hour`) plus `label`, `gcode_id`; the price is derived in `frontend/src/lib/cost.ts` (same formulas as `resources/calculadora_impressao_3d.xlsx`), so there is one formula to maintain. Deleting the model deletes its quotes.
 
 `model_gcodes` table: `id`, `model_id`, `printer_id`, `label`, `original_filename`, `stored_filename`, `size_bytes`, `material`, `layer_height`, `estimated_time`, `filament_grams`, `slicer_name`, `notes`, `printed_at`, `created_at`. On upload, the server reads the slicer comments in the first and last 512 KB of the file (Bambu Studio, OrcaSlicer, PrusaSlicer, Cura) to fill material, layer height, print time, filament and slicer. Fields it can't find stay empty. Without `printer_id`, the `printer_model` comment is matched against the printer list.
 

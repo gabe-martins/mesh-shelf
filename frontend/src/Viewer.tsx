@@ -5,6 +5,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { fileUrl, formatSize, getModel, listGcodes, renameModel, thumbUrl, type Gcode, type Model } from './lib/api'
 import DeleteModal from './DeleteModal'
 import GcodeGallery from './GcodeGallery'
+import CostsPanel from './CostsPanel'
 import PrintSettingsPanel from './PrintSettings'
 import { addLights, disposeObject, frameCamera, loadModel } from './lib/three'
 import { Badge, Icon, ThemeToggle, btn, type IconName } from './ui'
@@ -36,6 +37,7 @@ export default function Viewer({ id }: { id: string }) {
   const [autoRotate, setAutoRotate] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
+  const [showCosts, setShowCosts] = useState(false)
   const [view, setView] = useState<'3d' | 'gcode'>('3d')
   const [gcodes, setGcodes] = useState<Gcode[] | null>(null)
 
@@ -212,8 +214,24 @@ export default function Viewer({ id }: { id: string }) {
             {!!gcodes?.length && <span className="hidden font-mono text-xs text-muted sm:inline">{gcodes.length}</span>}
           </button>
           <button
+            className={`${btn.base} ${showCosts ? 'border border-accent/70 bg-elevated text-fg' : btn.secondary} max-sm:size-10 max-sm:px-0`}
+            onClick={() => {
+              setShowCosts(!showCosts)
+              setShowSettings(false)
+            }}
+            disabled={!model}
+            aria-label="Costs & Price"
+            aria-expanded={showCosts}
+          >
+            <Icon name="calculator" />
+            <span className="hidden sm:inline">Costs</span>
+          </button>
+          <button
             className={`${btn.base} ${showSettings ? 'border border-accent/70 bg-elevated text-fg' : btn.secondary} max-sm:size-10 max-sm:px-0`}
-            onClick={() => setShowSettings(!showSettings)}
+            onClick={() => {
+              setShowSettings(!showSettings)
+              setShowCosts(false)
+            }}
             disabled={!model}
             aria-label="Print Settings"
             aria-expanded={showSettings}
@@ -280,6 +298,7 @@ export default function Viewer({ id }: { id: string }) {
       )}
 
       {showSettings && model && <PrintSettingsPanel modelId={model.id} onClose={() => setShowSettings(false)} />}
+      {showCosts && model && <CostsPanel modelId={model.id} gcodes={gcodes ?? []} onClose={() => setShowCosts(false)} />}
       {deleting && model && <DeleteModal model={model} onClose={() => setDeleting(false)} />}
     </div>
   )

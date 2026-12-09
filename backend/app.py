@@ -124,6 +124,25 @@ def init_storage() -> None:
                 FOREIGN KEY (model_id) REFERENCES models(id) ON DELETE CASCADE,
                 FOREIGN KEY (printer_id) REFERENCES printers(id) ON DELETE SET NULL)"""
         )
+        # Only the inputs are stored; the price is derived in the browser (frontend/src/lib/cost.ts).
+        conn.execute(
+            """CREATE TABLE IF NOT EXISTS model_costs (
+                id TEXT PRIMARY KEY,
+                model_id TEXT NOT NULL,
+                gcode_id TEXT,
+                label TEXT NOT NULL,
+                weight_g REAL NOT NULL,
+                filament_price_kg REAL NOT NULL,
+                hours REAL NOT NULL,
+                power_w REAL NOT NULL,
+                energy_kwh_price REAL NOT NULL,
+                failure_pct REAL NOT NULL,
+                margin_pct REAL NOT NULL,
+                wear_per_hour REAL NOT NULL,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (model_id) REFERENCES models(id) ON DELETE CASCADE,
+                FOREIGN KEY (gcode_id) REFERENCES model_gcodes(id) ON DELETE SET NULL)"""
+        )
 
 
 @asynccontextmanager
@@ -342,6 +361,7 @@ def delete_model(mid: uuid.UUID):
             [
                 ("DELETE FROM model_gcodes WHERE model_id = ?", (row["id"],)),
                 ("DELETE FROM print_settings WHERE model_id = ?", (row["id"],)),
+                ("DELETE FROM model_costs WHERE model_id = ?", (row["id"],)),
                 ("DELETE FROM models WHERE id = ?", (row["id"],)),
             ],
         )
@@ -588,7 +608,76 @@ def download_gcode(gid: uuid.UUID):
 def delete_gcode(gid: uuid.UUID):
     with closing(db()) as conn:
         row = get_gcode(conn, gid)
-        delete_atomic(conn, [gcode_path(row["stored_filename"])], [("DELETE FROM model_gcodes WHERE id = ?", (row["id"],))])
+        delete_atomic(
+            conn,
+            [gcode_path(row["stored_filename"])],
+            [
+                ("UPDATE model_costs SET gcode_id = NULL WHERE gcode_id = ?", (row["id"],)),
+                ("DELETE FROM model_gcodes WHERE id = ?", (row["id"],)),
+            ],
+        )
+
+
+@app.get("/api/gcodes")
+def list_all_gcodes():
+    """Every G-code with its model name, for the calculator's quick fill."""
+    with closing(db()) as conn:
+        rows = conn.execute(
+            """SELECT g.id, g.model_id, g.label, g.filament_grams, g.estimated_time, m.name AS model_name
+            FROM model_gcodes g JOIN models m ON m.id = g.model_id ORDER BY m.name, g.printed_at DESC"""
+        )
+        return [dict(r) for r in rows]
+
+
+class CostInput(BaseModel):
+    label: str = Field(min_length=1, max_length=100)
+    gcode_id: uuid.UUID | None = None
+    weight_g: float = Field(gt=0, le=100000)
+    filament_price_kg: float = Field(ge=0, le=100000)
+    hours: float = Field(gt=0, le=10000)
+    power_w: float = Field(ge=0, le=100000)
+    energy_kwh_price: float = Field(ge=0, le=1000)
+    failure_pct: float = Field(ge=0, le=1000)
+    margin_pct: float = Field(ge=0, lt=100)  # margin is on cost, but 100%+ would make "real margin" meaningless
+    wear_per_hour: float = Field(ge=0, le=100000)
+
+    @field_validator("label", mode="before")
+    @classmethod
+    def strip(cls, v):
+        return v.strip() if isinstance(v, str) else v
+
+
+@app.get("/api/models/{mid}/costs")
+def list_costs(mid: uuid.UUID):
+    with closing(db()) as conn:
+        get_row(conn, mid)
+        rows = conn.execute("SELECT * FROM model_costs WHERE model_id = ? ORDER BY created_at DESC", (str(mid),))
+        return [dict(r) for r in rows]
+
+
+@app.post("/api/models/{mid}/costs", status_code=201)
+def create_cost(mid: uuid.UUID, body: CostInput):
+    row = {
+        "id": str(uuid.uuid4()),
+        "model_id": str(mid),
+        **body.model_dump(mode="json"),
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    with closing(db()) as conn, conn:
+        get_row(conn, mid)
+        if row["gcode_id"] and not conn.execute(
+            "SELECT 1 FROM model_gcodes WHERE id = ? AND model_id = ?", (row["gcode_id"], row["model_id"])
+        ).fetchone():
+            raise HTTPException(400, "That G-code does not belong to this model.")
+        conn.execute(f"INSERT INTO model_costs ({', '.join(row)}) VALUES ({', '.join(':' + k for k in row)})", row)
+    return row
+
+
+@app.delete("/api/costs/{cid}", status_code=204)
+def delete_cost(cid: uuid.UUID):
+    with closing(db()) as conn, conn:
+        if not conn.execute("DELETE FROM model_costs WHERE id = ?", (str(cid),)).rowcount:
+            raise HTTPException(404, "Saved cost not found.")
 
 
 if DIST.is_dir():

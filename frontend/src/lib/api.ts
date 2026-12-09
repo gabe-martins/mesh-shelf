@@ -114,6 +114,24 @@ export function uploadGcode(modelId: string, file: File, fields: GcodeInput): Pr
 export const gcodeFileUrl = (id: string) => `/api/gcodes/${id}/file`
 export const deleteGcode = (id: string) => req(`/api/gcodes/${id}`, { method: 'DELETE' })
 
+export type CostInputs = {
+  weight_g: number
+  filament_price_kg: number
+  hours: number
+  power_w: number
+  energy_kwh_price: number
+  failure_pct: number
+  margin_pct: number
+  wear_per_hour: number
+}
+export type Cost = CostInputs & { id: string; model_id: string; gcode_id: string | null; label: string; created_at: string }
+export type GcodeSummary = { id: string; model_id: string; label: string; model_name: string; filament_grams: number | null; estimated_time: string | null }
+export const listAllGcodes = (): Promise<GcodeSummary[]> => req('/api/gcodes').then((r) => r.json())
+export const listCosts = (modelId: string): Promise<Cost[]> => req(`/api/models/${modelId}/costs`).then((r) => r.json())
+export const saveCost = (modelId: string, body: CostInputs & { label: string; gcode_id: string | null }): Promise<Cost> =>
+  req(`/api/models/${modelId}/costs`, json('POST', body)).then((r) => r.json())
+export const deleteCost = (id: string) => req(`/api/costs/${id}`, { method: 'DELETE' })
+
 // "Dec 04, 2026"
 export const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })

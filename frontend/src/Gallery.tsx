@@ -89,6 +89,10 @@ export default function Gallery() {
           </label>
           <div className="flex justify-end gap-2">
             <ThemeToggle className="size-11 rounded-[10px] lg:size-10 lg:rounded-lg" />
+            <a href="#/calculator" className={`${btn.base} ${btn.secondary} size-11 rounded-[10px] px-0 lg:size-auto lg:rounded-lg lg:px-4`} aria-label="Calculator">
+              <Icon name="calculator" />
+              <span className="hidden lg:inline">Calculator</span>
+            </a>
             <button className={`${btn.base} ${btn.primary} hidden lg:inline-flex`} onClick={() => setUploading(true)}>
               <Icon name="plus" />
               Add Model
