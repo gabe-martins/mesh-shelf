@@ -48,6 +48,9 @@ Click **Print Settings** in the viewer to save the slicer settings that gave you
 ### Keep the G-code that printed well
 Click **G-code** in the viewer to keep the sliced files of your good prints next to the model. Drop a `.gcode` file and MeshShelf reads the slicer, material, layer height, print time and filament from it. Add the printer, the date and a note, then download it again whenever you want to reprint.
 
+### Keep it tidy with folders
+Make folders with **New folder**, then drag a model card onto a folder to move it (on a phone, use the small folder menu on the card). A folder only groups models: deleting it never deletes the models, they go back to "No folder".
+
 ### Light or dark
 The sun/moon button at the top switches between the dark and light themes. MeshShelf remembers your choice on each device.
 

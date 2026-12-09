@@ -1,6 +1,7 @@
 // Figma "01 - Galeria Principal" (lg+) and "04 - Responsivo Mobile" (below lg).
 import { useEffect, useRef, useState } from 'react'
-import { formatDate, formatSize, listModels, thumbUrl, type Format, type Model } from './lib/api'
+import { formatDate, formatSize, listFolders, listModels, moveModel, thumbUrl, type Folders, type Format, type Model } from './lib/api'
+import FolderBar, { DRAG_TYPE, type Active } from './FolderBar'
 import { Badge, Icon, Logo, ThemeToggle, btn } from './ui'
 import UploadModal from './UploadModal'
 
@@ -16,12 +17,33 @@ export default function Gallery() {
   const [query, setQuery] = useState('')
   const [format, setFormat] = useState<Format | null>(null)
   const [uploading, setUploading] = useState(false)
+  const [folders, setFolders] = useState<Folders>({ folders: [], total_models: 0, uncategorized_models: 0 })
+  const [active, setActive] = useState<Active>('all')
+  const [dragId, setDragId] = useState<string | null>(null)
+  const [toast, setToast] = useState('')
   const search = useRef<HTMLInputElement>(null)
 
   const refresh = () =>
-    listModels()
-      .then(setModels)
+    Promise.all([listModels(), listFolders()])
+      .then(([m, f]) => {
+        setModels(m)
+        setFolders(f)
+      })
       .catch((e: Error) => setError(e.message))
+
+  async function move(id: string, folderId: string | null) {
+    setDragId(null)
+    if (models?.find((m) => m.id === id)?.folder_id === folderId) return
+    try {
+      await moveModel(id, folderId)
+      const target = folders.folders.find((f) => f.id === folderId)?.name
+      setToast(`Moved to “${target ?? 'No folder'}”`)
+      setTimeout(() => setToast(''), 2500)
+      refresh()
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
   useEffect(() => {
     refresh()
     const onKey = (e: KeyboardEvent) => {
@@ -36,7 +58,8 @@ export default function Gallery() {
 
   // shortcut: filtering happens client-side; fine for a personal catalog, move to the API past a few thousand models
   const q = query.trim().toLowerCase()
-  const visible = (models ?? []).filter((m) => (!format || m.format === format) && m.name.toLowerCase().includes(q))
+  const inFolder = (m: Model) => active === 'all' || (active === 'none' ? !m.folder_id : m.folder_id === active)
+  const visible = (models ?? []).filter((m) => inFolder(m) && (!format || m.format === format) && m.name.toLowerCase().includes(q))
   const total = models?.length ?? 0
 
   return (
@@ -81,7 +104,9 @@ export default function Gallery() {
         </div>
       </header>
 
-      <div className="flex items-center justify-between px-4 pt-3.5 pb-3 lg:px-10 lg:pt-7 lg:pb-6">
+      <FolderBar data={folders} active={active} onSelect={setActive} onMove={move} onChange={refresh} />
+
+      <div className="flex items-center justify-between px-4 pt-3.5 pb-3 lg:px-10 lg:pt-5 lg:pb-6">
         <div className="flex gap-1.5 lg:gap-2" role="group" aria-label="Filter by format">
           {FILTERS.map(([label, value]) => (
             <button
@@ -113,15 +138,46 @@ export default function Gallery() {
         )}
         <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-6">
           {visible.map((m) => (
-            <li key={m.id}>
+            <li
+              key={m.id}
+              draggable
+              onDragStart={(e) => {
+                e.dataTransfer.setData(DRAG_TYPE, m.id)
+                e.dataTransfer.effectAllowed = 'move'
+                setDragId(m.id)
+              }}
+              onDragEnd={() => setDragId(null)}
+              className={`group relative ${dragId === m.id ? 'opacity-50' : ''}`}
+            >
               <ModelCard model={m} />
+              <select
+                value={m.folder_id ?? ''}
+                onChange={(e) => move(m.id, e.target.value || null)}
+                aria-label={`Move ${m.name} to folder`}
+                className="absolute top-2 left-2 h-7 max-w-[55%] truncate rounded-md border border-line bg-bg/85 px-1.5 text-xs text-muted focus:opacity-100 focus-visible:outline-2 focus-visible:outline-accent lg:top-3 lg:left-3 lg:opacity-0 lg:group-hover:opacity-100 pointer-coarse:opacity-100"
+              >
+                <option value="">No folder</option>
+                {folders.folders.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.name}
+                  </option>
+                ))}
+              </select>
             </li>
           ))}
         </ul>
       </main>
 
+      {toast && (
+        <p role="status" className="fixed bottom-6 left-1/2 z-30 -translate-x-1/2 rounded-lg border border-line bg-elevated px-4 py-2 text-sm shadow-[0_8px_24px_color-mix(in_srgb,var(--color-shadow)_40%,transparent)]">
+          {toast}
+        </p>
+      )}
+
       {uploading && (
         <UploadModal
+          folders={folders.folders}
+          defaultFolder={folders.folders.some((f) => f.id === active) ? active : ''}
           onClose={() => setUploading(false)}
           onSaved={() => {
             setUploading(false)
@@ -137,10 +193,11 @@ function ModelCard({ model }: { model: Model }) {
   return (
     <a
       href={`#/modelo/${model.id}`}
-      className="group flex h-full flex-col overflow-hidden rounded-xl border border-line bg-surface transition hover:border-accent/80 hover:bg-elevated hover:shadow-[0_12px_24px_-6px_color-mix(in_srgb,var(--color-shadow)_45%,transparent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      draggable={false}
+      className="flex h-full flex-col overflow-hidden rounded-xl border border-line bg-surface transition group-hover:border-accent/80 group-hover:bg-elevated group-hover:shadow-[0_12px_24px_-6px_color-mix(in_srgb,var(--color-shadow)_45%,transparent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
     >
       <div className="relative aspect-[16/10] bg-thumb">
-        <img src={thumbUrl(model.id)} alt="" loading="lazy" className="size-full object-contain" />
+        <img src={thumbUrl(model.id)} alt="" loading="lazy" draggable={false} className="size-full object-contain" />
         <span className="absolute top-2 right-2 lg:top-3 lg:right-3">
           <Badge format={model.format} />
         </span>

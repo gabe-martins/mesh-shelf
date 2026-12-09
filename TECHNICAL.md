@@ -43,6 +43,7 @@ mesh-shelf/
 │   ├── Gallery.tsx         # gallery, search, filters
 │   ├── UploadModal.tsx     # dropzone → preview → save
 │   ├── Viewer.tsx          # 3D viewer
+│   ├── FolderBar.tsx       # flat folder strip: filter, create, rename, delete, drop targets
 │   ├── PrintSettings.tsx   # print settings panel and form
 │   ├── GcodeGallery.tsx    # G-code files of a model, upload form
 │   ├── ui.tsx              # icons, buttons, badge, logo
@@ -63,10 +64,14 @@ mesh-shelf/
 
 | Method | Route | Description |
 |---|---|---|
-| `GET` | `/api/models` | Lists models, newest first |
+| `GET` | `/api/models` | Lists models, newest first. `?folder_id=<id>` or `?folder_id=uncategorized` filters by folder |
 | `POST` | `/api/models` | Multipart upload: `file` (.stl/.3mf), `thumbnail` (WebP), `name` |
 | `GET` | `/api/models/{id}` | Metadata for one model |
-| `PATCH` | `/api/models/{id}` | Renames (`{"name": "..."}`) |
+| `PATCH` | `/api/models/{id}` | Renames and/or moves (`{"name": "..."}`, `{"folder_id": "<id>" \| null}`) |
+| `GET` | `/api/folders` | `{folders: [{id, name, created_at, model_count}] by name, total_models, uncategorized_models}` |
+| `POST` | `/api/folders` | Creates a folder (`{"name": "..."}`); 409 if the name exists (case-insensitive) |
+| `PATCH` | `/api/folders/{id}` | Renames; 409 on a duplicate name |
+| `DELETE` | `/api/folders/{id}` | Deletes the folder; its models become uncategorized, nothing else is touched |
 | `DELETE` | `/api/models/{id}` | Removes the record, file, thumbnail, print settings and G-codes |
 | `GET` | `/api/models/{id}/file` | Downloads the file with its original name |
 | `GET` | `/api/models/{id}/thumbnail` | WebP thumbnail |
@@ -85,6 +90,8 @@ mesh-shelf/
 `models` table: `id`, `name`, `original_filename`, `format`, `size_bytes`, `created_at`.
 
 `print_settings` table: `id`, `model_id`, the fields above and `created_at`. Deleting a model deletes its print settings in the same transaction. `printer` must be `"<brand> <model>"` from `resources/printers.json` (edit the file and restart the server to change the list). `link` is optional and only `http(s)` URLs are accepted, because the UI renders it as a link.
+
+`folders` table: `id`, `name` (unique, case-insensitive), `created_at`. Flat on purpose: there is no parent column. `models.folder_id` is added by a startup migration (`ALTER TABLE` only if missing) and is `NULL` for models outside any folder; files on disk are not affected by folders.
 
 `printers` table: seeded from `resources/printers.json` on startup (upsert by brand + model, so ids stay stable). `/api/printers` returns only the printers still in the file, with their `id`.
 
@@ -113,6 +120,7 @@ mesh-shelf/
   - controls: center camera, wireframe, show grid and auto-rotate;
   - title editable in place (PATCH);
   - **Print Settings** panel (Figma 05 and 07): saved settings as cards with notes and the reference link (opens in a new tab); add, edit and delete;
+  - **Folders** (gallery): strip with All / No folder / one pill per folder and counts; click to filter, double-click or pencil to rename, trash to delete (asks first); drag a card onto a pill to move it, with a "Move to folder" select on each card as the touch fallback; the upload dialog can pick a folder;
   - **G-code** view (Figma 08): cards with the model thumbnail, slicer, printer, material, layer height, print time, filament, notes and print date; upload by button or drop, download and delete;
   - delete button with a confirmation dialog (Figma "06 - Delete Model"); after deleting it returns to the gallery;
   - everything is released with `dispose()` on exit.

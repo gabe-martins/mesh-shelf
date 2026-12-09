@@ -7,6 +7,7 @@ export type Model = {
   format: Format
   size_bytes: number
   created_at: string
+  folder_id: string | null
 }
 
 async function req(url: string, init?: RequestInit) {
@@ -25,11 +26,12 @@ export const getModel = (id: string): Promise<Model> => req(`/api/models/${id}`)
 export const fileUrl = (id: string) => `/api/models/${id}/file`
 export const thumbUrl = (id: string) => `/api/models/${id}/thumbnail`
 
-export function createModel(file: File, thumbnail: Blob, name: string): Promise<Model> {
+export function createModel(file: File, thumbnail: Blob, name: string, folderId = ''): Promise<Model> {
   const body = new FormData()
   body.append('file', file)
   body.append('thumbnail', thumbnail, 'thumbnail.webp')
   body.append('name', name)
+  if (folderId) body.append('folder_id', folderId)
   return req('/api/models', { method: 'POST', body }).then((r) => r.json())
 }
 
@@ -72,6 +74,17 @@ export const savePrintSettings = (modelId: string, body: PrintSettingsInput, id?
   req(id ? `${settingsUrl(modelId)}/${id}` : settingsUrl(modelId), json(id ? 'PUT' : 'POST', body)).then((r) => r.json())
 export const deletePrintSettings = (modelId: string, id: string) =>
   req(`${settingsUrl(modelId)}/${id}`, { method: 'DELETE' })
+
+export type Folder = { id: string; name: string; created_at: string; model_count: number }
+export type Folders = { folders: Folder[]; total_models: number; uncategorized_models: number }
+export const listFolders = (): Promise<Folders> => req('/api/folders').then((r) => r.json())
+export const createFolder = (name: string): Promise<Folder> =>
+  req('/api/folders', json('POST', { name })).then((r) => r.json())
+export const renameFolder = (id: string, name: string): Promise<Folder> =>
+  req(`/api/folders/${id}`, json('PATCH', { name })).then((r) => r.json())
+export const deleteFolder = (id: string) => req(`/api/folders/${id}`, { method: 'DELETE' })
+export const moveModel = (id: string, folderId: string | null): Promise<Model> =>
+  req(`/api/models/${id}`, json('PATCH', { folder_id: folderId })).then((r) => r.json())
 
 export type Gcode = {
   id: string
