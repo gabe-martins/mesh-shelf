@@ -1,6 +1,7 @@
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
+import Calculator from './Calculator'
 import Gallery from './Gallery'
 import Viewer from './Viewer'
 
@@ -13,6 +14,7 @@ function App() {
     return () => removeEventListener('hashchange', onChange)
   }, [])
   const id = hash.match(/^#\/modelo\/([\w-]+)$/)?.[1]
+  if (hash === '#/calculator') return <Calculator />
   return id ? <Viewer id={id} /> : <Gallery />
 }
 

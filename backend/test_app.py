@@ -1,4 +1,5 @@
 import struct
+import uuid
 
 import pytest
 from fastapi.testclient import TestClient
@@ -203,3 +204,69 @@ def test_gcode_rejects_without_orphans(client, tmp_path, name, data, form):
     r = client.post(f"/api/models/{mid}/gcodes", files={"file": (name, data)}, data=form)
     assert r.status_code == 400, r.text
     assert list((tmp_path / "gcodes").iterdir()) == []
+
+
+def test_folders_flat_move_filter_and_delete(client, tmp_path):
+    a, b = upload(client, title="A").json(), upload(client, title="B").json()
+    assert a["folder_id"] is None
+    f = client.post("/api/folders", json={"name": "  Gridfinity ", "parent_id": "x"})
+    assert f.status_code == 201 and f.json()["name"] == "Gridfinity" and "parent_id" not in f.json()
+    fid = f.json()["id"]
+    assert client.post("/api/folders", json={"name": "gridFINITY"}).status_code == 409  # case-insensitive
+    assert client.post("/api/folders", json={"name": "  "}).status_code == 422
+    other = client.post("/api/folders", json={"name": "Aaa"}).json()["id"]
+    assert client.patch(f"/api/folders/{other}", json={"name": "GRIDFINITY"}).status_code == 409
+    assert client.patch(f"/api/folders/{other}", json={"name": "Caixas"}).json()["name"] == "Caixas"
+
+    r = client.patch(f"/api/models/{a['id']}", json={"folder_id": fid})
+    assert r.json()["folder_id"] == fid and r.json()["name"] == "A"
+    assert client.patch(f"/api/models/{b['id']}", json={"folder_id": str(uuid.uuid4())}).status_code == 404
+    assert client.patch(f"/api/models/{b['id']}", json={"name": "B2"}).json()["folder_id"] is None
+    got = client.get("/api/folders").json()
+    assert [f["name"] for f in got["folders"]] == ["Caixas", "Gridfinity"]
+    assert got["total_models"] == 2 and got["uncategorized_models"] == 1
+    assert {f["name"]: f["model_count"] for f in got["folders"]} == {"Caixas": 0, "Gridfinity": 1}
+    assert [m["id"] for m in client.get(f"/api/models?folder_id={fid}").json()] == [a["id"]]
+    assert [m["id"] for m in client.get("/api/models?folder_id=uncategorized").json()] == [b["id"]]
+    assert len(client.get("/api/models").json()) == 2
+
+    assert client.patch(f"/api/models/{a['id']}", json={"folder_id": None}).json()["folder_id"] is None
+    client.patch(f"/api/models/{a['id']}", json={"folder_id": fid})
+    files = files_on_disk(tmp_path)
+    assert client.delete(f"/api/folders/{fid}").status_code == 204
+    assert client.get(f"/api/models/{a['id']}").json()["folder_id"] is None and files_on_disk(tmp_path) == files
+    assert client.delete(f"/api/folders/{fid}").status_code == 404
+
+    assert upload(client).status_code == 201
+    r = client.post("/api/models", files={"file": ("x.stl", STL), "thumbnail": ("t.webp", WEBP)}, data={"folder_id": other})
+    assert r.json()["folder_id"] == other
+    r = client.post("/api/models", files={"file": ("x.stl", STL), "thumbnail": ("t.webp", WEBP)}, data={"folder_id": "nope"})
+    assert r.status_code == 400 and len(client.get("/api/models").json()) == 4
+
+
+COST = dict(label=" PLA - unit sale ", weight_g=11.09, filament_price_kg=100, hours=1, power_w=250,
+            energy_kwh_price=0.85, failure_pct=10, margin_pct=30, wear_per_hour=2.5)
+
+
+def test_costs_attach_validate_and_cascade(client):
+    mid = upload(client).json()["id"]
+    other = upload(client, name="b.stl").json()["id"]
+    g = client.post(f"/api/models/{other}/gcodes", files={"file": ("a.gcode", b"; x\nG1 X1\n")}, data={"label": "g"}).json()
+
+    r = client.post(f"/api/models/{mid}/costs", json=COST)
+    assert r.status_code == 201 and r.json()["label"] == "PLA - unit sale"
+    assert client.post(f"/api/models/{mid}/costs", json={**COST, "gcode_id": g["id"]}).status_code == 400
+    assert client.post(f"/api/models/{mid}/costs", json={**COST, "weight_g": 0}).status_code == 422
+    assert client.post(f"/api/models/{mid}/costs", json={**COST, "margin_pct": 100}).status_code == 422
+    assert client.post(f"/api/models/{uuid.uuid4()}/costs", json=COST).status_code == 404
+
+    ok = client.post(f"/api/models/{other}/costs", json={**COST, "gcode_id": g["id"]}).json()
+    assert [c["id"] for c in client.get(f"/api/models/{mid}/costs").json()] == [r.json()["id"]]
+    assert client.get("/api/gcodes").json()[0]["model_name"] == "b"
+
+    client.delete(f"/api/gcodes/{g['id']}")  # the cost survives, unlinked
+    assert client.get(f"/api/models/{other}/costs").json()[0]["gcode_id"] is None
+    assert client.delete(f"/api/costs/{ok['id']}").status_code == 204
+    assert client.delete(f"/api/costs/{ok['id']}").status_code == 404
+    client.delete(f"/api/models/{mid}")
+    assert client.get(f"/api/models/{mid}/costs").status_code == 404

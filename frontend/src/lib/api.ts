@@ -7,6 +7,7 @@ export type Model = {
   format: Format
   size_bytes: number
   created_at: string
+  folder_id: string | null
 }
 
 async function req(url: string, init?: RequestInit) {
@@ -25,11 +26,12 @@ export const getModel = (id: string): Promise<Model> => req(`/api/models/${id}`)
 export const fileUrl = (id: string) => `/api/models/${id}/file`
 export const thumbUrl = (id: string) => `/api/models/${id}/thumbnail`
 
-export function createModel(file: File, thumbnail: Blob, name: string): Promise<Model> {
+export function createModel(file: File, thumbnail: Blob, name: string, folderId = ''): Promise<Model> {
   const body = new FormData()
   body.append('file', file)
   body.append('thumbnail', thumbnail, 'thumbnail.webp')
   body.append('name', name)
+  if (folderId) body.append('folder_id', folderId)
   return req('/api/models', { method: 'POST', body }).then((r) => r.json())
 }
 
@@ -73,6 +75,17 @@ export const savePrintSettings = (modelId: string, body: PrintSettingsInput, id?
 export const deletePrintSettings = (modelId: string, id: string) =>
   req(`${settingsUrl(modelId)}/${id}`, { method: 'DELETE' })
 
+export type Folder = { id: string; name: string; created_at: string; model_count: number }
+export type Folders = { folders: Folder[]; total_models: number; uncategorized_models: number }
+export const listFolders = (): Promise<Folders> => req('/api/folders').then((r) => r.json())
+export const createFolder = (name: string): Promise<Folder> =>
+  req('/api/folders', json('POST', { name })).then((r) => r.json())
+export const renameFolder = (id: string, name: string): Promise<Folder> =>
+  req(`/api/folders/${id}`, json('PATCH', { name })).then((r) => r.json())
+export const deleteFolder = (id: string) => req(`/api/folders/${id}`, { method: 'DELETE' })
+export const moveModel = (id: string, folderId: string | null): Promise<Model> =>
+  req(`/api/models/${id}`, json('PATCH', { folder_id: folderId })).then((r) => r.json())
+
 export type Gcode = {
   id: string
   model_id: string
@@ -100,6 +113,24 @@ export function uploadGcode(modelId: string, file: File, fields: GcodeInput): Pr
 }
 export const gcodeFileUrl = (id: string) => `/api/gcodes/${id}/file`
 export const deleteGcode = (id: string) => req(`/api/gcodes/${id}`, { method: 'DELETE' })
+
+export type CostInputs = {
+  weight_g: number
+  filament_price_kg: number
+  hours: number
+  power_w: number
+  energy_kwh_price: number
+  failure_pct: number
+  margin_pct: number
+  wear_per_hour: number
+}
+export type Cost = CostInputs & { id: string; model_id: string; gcode_id: string | null; label: string; created_at: string }
+export type GcodeSummary = { id: string; model_id: string; label: string; model_name: string; filament_grams: number | null; estimated_time: string | null }
+export const listAllGcodes = (): Promise<GcodeSummary[]> => req('/api/gcodes').then((r) => r.json())
+export const listCosts = (modelId: string): Promise<Cost[]> => req(`/api/models/${modelId}/costs`).then((r) => r.json())
+export const saveCost = (modelId: string, body: CostInputs & { label: string; gcode_id: string | null }): Promise<Cost> =>
+  req(`/api/models/${modelId}/costs`, json('POST', body)).then((r) => r.json())
+export const deleteCost = (id: string) => req(`/api/costs/${id}`, { method: 'DELETE' })
 
 // "Dec 04, 2026"
 export const formatDate = (iso: string) =>

@@ -49,7 +49,11 @@ systemctl --user stop meshshelf 2>/dev/null || true
 ss -Hltn "sport = :$PORT" | grep -q . && { echo "Error: port $PORT is already in use (is ./start.sh running in another terminal?)." >&2; exit 1; }
 systemd-run --user --quiet --collect --unit=meshshelf --working-directory="$PWD" -p Restart=on-failure \
   --setenv=DATA_DIR="${DATA_DIR:-./data}" --setenv=MAX_UPLOAD_MB="${MAX_UPLOAD_MB:-200}" "${server[@]}"
-sleep 3
+# Wait up to 30 s: a cold start (first run after boot) can take more than 3 s.
+for _ in $(seq 30); do
+  curl -fs -o /dev/null "http://${HOST/0.0.0.0/127.0.0.1}:${PORT}/api/models" && break
+  sleep 1
+done
 curl -fs -o /dev/null "http://${HOST/0.0.0.0/127.0.0.1}:${PORT}/api/models" && systemctl --user is-active --quiet meshshelf \
   || { echo "Error: the server did not start." >&2; journalctl --user -u meshshelf -n 20 --no-pager >&2; exit 1; }
 echo "Running in the background. Logs: journalctl --user -u meshshelf -f | Stop: ./service.sh stop"

@@ -1,6 +1,6 @@
 // Figma "02A - Dropzone" and "02B - Preview & Confirmar".
 import { useEffect, useRef, useState } from 'react'
-import { createModel, formatSize, type Format } from './lib/api'
+import { createModel, formatSize, type Folder, type Format } from './lib/api'
 import { disposeObject, loadModel, renderThumbnail } from './lib/three'
 import { Badge, Icon, btn } from './ui'
 
@@ -13,9 +13,20 @@ type Prepared = {
   triangles: number
 }
 
-export default function UploadModal({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+export default function UploadModal({
+  folders,
+  defaultFolder,
+  onClose,
+  onSaved,
+}: {
+  folders: Folder[]
+  defaultFolder: string
+  onClose: () => void
+  onSaved: () => void
+}) {
   const [prep, setPrep] = useState<Prepared | null>(null)
   const [name, setName] = useState('')
+  const [folder, setFolder] = useState(defaultFolder)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [dragging, setDragging] = useState(false)
@@ -57,7 +68,7 @@ export default function UploadModal({ onClose, onSaved }: { onClose: () => void;
     setBusy(true)
     setError('')
     try {
-      await createModel(prep.file, prep.thumb, name.trim())
+      await createModel(prep.file, prep.thumb, name.trim(), folder)
       onSaved()
     } catch (e) {
       setError((e as Error).message)
@@ -164,6 +175,22 @@ export default function UploadModal({ onClose, onSaved }: { onClose: () => void;
                   />
                   <Icon name="pencil" className="size-4 text-muted" />
                 </span>
+              </label>
+
+              <label className="flex flex-col gap-2">
+                <span className="text-xs font-medium text-muted">Folder (optional)</span>
+                <select
+                  value={folder}
+                  onChange={(e) => setFolder(e.target.value)}
+                  className="h-10 rounded-lg border border-line bg-bg px-3 text-sm outline-none focus:border-accent focus:shadow-[0_0_0_3px_rgba(249,115,22,0.18)]"
+                >
+                  <option value="">No folder</option>
+                  {folders.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.name}
+                    </option>
+                  ))}
+                </select>
               </label>
 
               <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
