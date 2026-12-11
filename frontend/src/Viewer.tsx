@@ -172,7 +172,7 @@ export default function Viewer({ id }: { id: string }) {
 
       <header className={`absolute top-3 right-3 left-3 z-[2] flex items-center justify-between gap-3 rounded-xl p-2 lg:top-5 lg:right-6 lg:left-6 ${glass}`}>
         <div className="flex min-w-0 items-center gap-3">
-          <a href="#/" className={`${btn.base} ${btn.ghost}`} aria-label="Back to gallery">
+          <a href="#/" className={`${btn.base} ${btn.ghost} ${btn.sm}`} aria-label="Back to gallery">
             <Icon name="arrow-left" />
             <span className="hidden md:inline">Back to gallery</span>
           </a>
@@ -203,18 +203,18 @@ export default function Viewer({ id }: { id: string }) {
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <button
-            className={`${btn.base} ${view === 'gcode' ? 'border border-accent/70 bg-elevated text-fg' : btn.secondary} max-sm:size-10 max-sm:px-0`}
+            className={`${btn.base} ${view === 'gcode' ? 'bg-elevated text-fg' : btn.ghost} ${btn.sm} max-sm:size-9 max-sm:px-0`}
             onClick={() => setView(view === 'gcode' ? '3d' : 'gcode')}
             disabled={!model}
             aria-label="G-code files"
             aria-pressed={view === 'gcode'}
           >
-            <Icon name="layers" />
+            <Icon name="layers" className="size-[18px]" />
             <span className="hidden sm:inline">G-code</span>
             {!!gcodes?.length && <span className="hidden font-mono text-xs text-muted sm:inline">{gcodes.length}</span>}
           </button>
           <button
-            className={`${btn.base} ${showCosts ? 'border border-accent/70 bg-elevated text-fg' : btn.secondary} max-sm:size-10 max-sm:px-0`}
+            className={`${btn.base} ${showCosts ? 'bg-elevated text-fg' : btn.ghost} ${btn.sm} max-sm:size-9 max-sm:px-0`}
             onClick={() => {
               setShowCosts(!showCosts)
               setShowSettings(false)
@@ -223,11 +223,11 @@ export default function Viewer({ id }: { id: string }) {
             aria-label="Costs & Price"
             aria-expanded={showCosts}
           >
-            <Icon name="calculator" />
+            <Icon name="calculator" className="size-[18px]" />
             <span className="hidden sm:inline">Costs</span>
           </button>
           <button
-            className={`${btn.base} ${showSettings ? 'border border-accent/70 bg-elevated text-fg' : btn.secondary} max-sm:size-10 max-sm:px-0`}
+            className={`${btn.base} ${showSettings ? 'bg-elevated text-fg' : btn.ghost} ${btn.sm} max-sm:size-9 max-sm:px-0`}
             onClick={() => {
               setShowSettings(!showSettings)
               setShowCosts(false)
@@ -236,21 +236,21 @@ export default function Viewer({ id }: { id: string }) {
             aria-label="Print Settings"
             aria-expanded={showSettings}
           >
-            <Icon name="sliders" />
+            <Icon name="sliders" className="size-[18px]" />
             <span className="hidden sm:inline">Print Settings</span>
           </button>
           <button
-            className={`${btn.base} size-10 border border-line px-0 text-danger hover:bg-danger/12`}
+            className={`${btn.base} ${btn.sm} size-9 px-0 text-muted hover:bg-danger/12 hover:text-danger`}
             onClick={() => setDeleting(true)}
             disabled={!model}
             aria-label="Delete model"
             title="Delete model"
           >
-            <Icon name="trash" />
+            <Icon name="trash" className="size-[18px]" />
           </button>
-          <ThemeToggle className="size-10 max-sm:hidden" onToggle={() => three.current && paintGrid(three.current.grid)} />
-          <a href={fileUrl(id)} download className={`${btn.base} ${btn.primary}`} aria-label="Download Original File">
-            <Icon name="download" />
+          <ThemeToggle className="size-9 max-sm:hidden" onToggle={() => three.current && paintGrid(three.current.grid)} />
+          <a href={fileUrl(id)} download className={`${btn.base} ${btn.soft} ${btn.sm}`} aria-label="Download Original File">
+            <Icon name="download" className="size-[18px]" />
             <span className="hidden sm:inline">Download Original File</span>
           </a>
         </div>

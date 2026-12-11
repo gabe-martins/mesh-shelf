@@ -88,17 +88,17 @@ export default function Gallery() {
             </kbd>
           </label>
           <div className="flex justify-end gap-2">
-            <ThemeToggle className="size-11 rounded-[10px] lg:size-10 lg:rounded-lg" />
-            <a href="#/calculator" className={`${btn.base} ${btn.secondary} size-11 rounded-[10px] px-0 lg:size-auto lg:rounded-lg lg:px-4`} aria-label="Calculator">
-              <Icon name="calculator" />
+            <ThemeToggle className="size-10 lg:size-9" />
+            <a href="#/calculator" className={`${btn.base} ${btn.ghost} ${btn.sm} size-10 px-0 lg:size-auto lg:px-3`} aria-label="Calculator">
+              <Icon name="calculator" className="size-[18px]" />
               <span className="hidden lg:inline">Calculator</span>
             </a>
-            <button className={`${btn.base} ${btn.primary} hidden lg:inline-flex`} onClick={() => setUploading(true)}>
-              <Icon name="plus" />
+            <button className={`${btn.base} ${btn.primary} ${btn.sm} hidden gap-1.5 px-4 leading-none lg:inline-flex`} onClick={() => setUploading(true)}>
+              <Icon name="plus" className="size-[18px]" />
               Add Model
             </button>
             <button
-              className={`${btn.base} ${btn.primary} size-11 rounded-[10px] px-0 lg:hidden`}
+              className={`${btn.base} ${btn.primary} size-10 px-0 lg:hidden`}
               onClick={() => setUploading(true)}
               aria-label="Add Model"
             >

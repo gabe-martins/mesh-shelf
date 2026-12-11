@@ -71,8 +71,8 @@ export default function Calculator() {
         <div className="flex h-16 items-center justify-between gap-3 px-4 lg:px-8">
           <Logo />
           <div className="flex gap-2">
-            <ThemeToggle className="size-10" />
-            <a href="#/" className={`${btn.base} ${btn.secondary}`}>
+            <ThemeToggle className="size-9" />
+            <a href="#/" className={`${btn.base} ${btn.ghost} ${btn.sm}`}>
               <Icon name="arrow-left" />
               <span className="hidden sm:inline">Gallery</span>
             </a>

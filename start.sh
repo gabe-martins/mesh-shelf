@@ -3,6 +3,8 @@
 # Usage: ./start.sh [--dev] [-d]   --dev = rebuild/reload on every code change, -d = background service.
 set -euo pipefail
 cd "$(dirname "$0")"
+# Root would leave root-owned node_modules/dist/data behind and break every later normal run.
+[ "$(id -u)" -ne 0 ] || { echo "Error: do not run with sudo; run ./start.sh as your user." >&2; exit 1; }
 
 dev=; bg=
 for a in "$@"; do

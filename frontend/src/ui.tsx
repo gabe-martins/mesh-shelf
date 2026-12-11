@@ -65,6 +65,9 @@ export const btn = {
   secondary: 'border border-line bg-elevated text-fg hover:bg-line',
   ghost: 'text-muted hover:bg-elevated hover:text-fg light:hover:bg-bg',
   danger: 'bg-danger text-white hover:bg-red-400',
+  // Header actions: compact, borderless; `soft` is the one accent action per header.
+  sm: 'h-9 px-3 text-[13px]',
+  soft: 'bg-accent/12 text-accent hover:bg-accent/20',
 }
 
 export function Badge({ format }: { format: Format }) {
@@ -89,8 +92,8 @@ export function ThemeToggle({ onToggle, className = '' }: { onToggle?: () => voi
     onToggle?.()
   }
   return (
-    <button className={`${btn.base} ${btn.secondary} px-0 ${className}`} onClick={toggle} aria-label={label} title={label}>
-      <Icon name={light ? 'moon' : 'sun'} />
+    <button className={`${btn.base} ${btn.ghost} px-0 ${className}`} onClick={toggle} aria-label={label} title={label}>
+      <Icon name={light ? 'moon' : 'sun'} className="size-[18px]" />
     </button>
   )
 }
