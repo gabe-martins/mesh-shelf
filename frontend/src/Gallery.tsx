@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { formatDate, formatSize, listFolders, listModels, moveModel, thumbUrl, type Folders, type Format, type Model } from './lib/api'
 import FolderBar, { DRAG_TYPE, type Active } from './FolderBar'
 import { Badge, Icon, IconSelect, Logo, ThemeToggle, btn } from './ui'
+import BackupModal from './BackupModal'
 import UploadModal from './UploadModal'
 
 const FILTERS: [label: string, value: Format | null][] = [
@@ -32,6 +33,7 @@ export default function Gallery() {
     return Object.hasOwn(SORTS, saved) ? saved : 'newest'
   })
   const [uploading, setUploading] = useState(false)
+  const [backup, setBackup] = useState(false)
   const [folders, setFolders] = useState<Folders>({ folders: [], total_models: 0, uncategorized_models: 0 })
   const [active, setActive] = useState<Active>(lastView.active)
   const [dragId, setDragId] = useState<string | null>(null)
@@ -220,6 +222,14 @@ export default function Gallery() {
             </li>
           ))}
         </ul>
+        {models && (
+          <div className="mt-6 flex justify-center lg:mt-10">
+            <button className={`${btn.base} ${btn.ghost} text-[13px]`} onClick={() => setBackup(true)}>
+              <Icon name="download" className="size-[18px]" />
+              Backup &amp; restore
+            </button>
+          </div>
+        )}
       </main>
 
       {toast && (
@@ -227,6 +237,8 @@ export default function Gallery() {
           {toast}
         </p>
       )}
+
+      {backup && <BackupModal onClose={() => setBackup(false)} onRestored={refresh} />}
 
       {uploading && (
         <UploadModal

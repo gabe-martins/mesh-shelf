@@ -1,5 +1,8 @@
+import io
+import sqlite3
 import struct
 import uuid
+import zipfile
 
 import pytest
 from fastapi.testclient import TestClient
@@ -7,6 +10,7 @@ from fastapi.testclient import TestClient
 import app as appmod
 
 STL = b"\0" * 80 + struct.pack("<I", 1) + b"\0" * 50  # binary STL, 1 triangle
+PNG = b"\x89PNG\r\n\x1a\n" + b"\0" * 16
 WEBP = b"RIFF\x10\x00\x00\x00WEBPVP8 " + b"\0" * 8
 
 
@@ -270,3 +274,129 @@ def test_costs_attach_validate_and_cascade(client):
     assert client.delete(f"/api/costs/{ok['id']}").status_code == 404
     client.delete(f"/api/models/{mid}")
     assert client.get(f"/api/models/{mid}/costs").status_code == 404
+
+
+def test_png_thumbnail_from_safari(client, tmp_path):
+    m = upload(client, thumb=PNG).json()
+    r = client.get(f"/api/models/{m['id']}/thumbnail")
+    assert r.content == PNG and r.headers["content-type"] == "image/png"
+    assert files_on_disk(tmp_path) == sorted([f"{m['id']}.stl", f"{m['id']}.png"])
+    assert client.delete(f"/api/models/{m['id']}").status_code == 204
+    assert files_on_disk(tmp_path) == []
+
+
+def restore(client, data):
+    return client.put("/api/backup", files={"file": ("backup.zip", data)})
+
+
+def rezip(data, edit=None, drop=()):
+    """Copy of a backup with SQL applied to its catalog and/or entries dropped."""
+    out = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(data)) as src, zipfile.ZipFile(out, "w") as dst:
+        for name in src.namelist():
+            body = src.read(name)
+            if name == "catalog.db" and edit:
+                conn = sqlite3.connect(":memory:")
+                conn.deserialize(body)
+                conn.execute(edit)
+                conn.commit()
+                body = conn.serialize()
+            if not name.startswith(tuple(drop)):
+                dst.writestr(name, body)
+    return out.getvalue()
+
+
+def snapshot(client):
+    models = client.get("/api/models").json()
+    per_model = [
+        [client.get(f"/api/models/{m['id']}/{x}").json() for x in ("gcodes", "costs", "print-settings")] for m in models
+    ]
+    return models, client.get("/api/folders").json(), per_model
+
+
+def full_library(client):
+    fid = client.post("/api/folders", json={"name": "Caixas"}).json()["id"]
+    a, b = upload(client, title="A").json(), upload(client, title="B", thumb=PNG).json()
+    client.patch(f"/api/models/{a['id']}", json={"folder_id": fid})
+    printer = client.get("/api/printers").json()[3]["id"]
+    g = client.post(
+        f"/api/models/{a['id']}/gcodes", files={"file": ("a.gcode", b"G1 X1\n" * 9)}, data={"printer_id": printer}
+    ).json()
+    assert client.post(f"/api/models/{a['id']}/costs", json={**COST, "gcode_id": g["id"]}).status_code == 201
+    assert client.post(f"/api/models/{a['id']}/print-settings", json=SETTINGS).status_code == 201
+    return a, b, g
+
+
+def test_backup_restore_round_trip(client, tmp_path):
+    a, b, g = full_library(client)
+    before, disk = snapshot(client), files_on_disk(tmp_path)
+    r = client.get("/api/backup")
+    assert r.status_code == 200 and ".zip" in r.headers["content-disposition"]
+    assert zipfile.ZipFile(io.BytesIO(r.content)).testzip() is None
+
+    client.delete(f"/api/models/{a['id']}")
+    extra = upload(client, title="Only in the replaced library").json()
+    res = restore(client, r.content)
+    assert res.status_code == 200, res.text
+    assert {k: res.json()[k] for k in ("models", "gcodes", "missing")} == {"models": 2, "gcodes": 1, "missing": 0}
+    assert snapshot(client) == before
+    assert client.get(f"/api/models/{a['id']}/file").content == STL
+    assert client.get(f"/api/models/{b['id']}/thumbnail").content == PNG
+    assert client.get(f"/api/gcodes/{g['id']}/file").content == b"G1 X1\n" * 9
+    # The replaced library is kept whole, and no staging folder is left.
+    previous = tmp_path / res.json()["previous"]
+    assert (previous / "models" / f"{extra['id']}.stl").read_bytes() == STL and (previous / "catalog.db").exists()
+    live = [p.name for d in ("models", "thumbnails", "gcodes") for p in (tmp_path / d).iterdir()]
+    assert sorted(live) == disk
+    assert sorted(p.name for p in tmp_path.iterdir()) == sorted(
+        ["catalog.db", "models", "thumbnails", "gcodes", previous.name]
+    )
+    assert upload(client).status_code == 201
+
+
+def test_restore_older_or_incomplete_backup(client):
+    a, _, _ = full_library(client)
+    data = client.get("/api/backup").content
+    assert restore(client, rezip(data, "DROP TABLE model_costs")).status_code == 200
+    assert client.get(f"/api/models/{a['id']}/costs").json() == []
+    assert restore(client, rezip(data, drop=["gcodes/"])).json()["missing"] == 1
+
+
+@pytest.mark.parametrize(
+    "broken",
+    [
+        lambda d: b"not a zip",
+        lambda d: d[: len(d) // 2],
+        lambda d: rezip(d, drop=["catalog.db"]),
+        lambda d: rezip(d, "DROP TABLE models"),
+        lambda d: rezip(d, "UPDATE models SET id = '../../' || id"),
+        lambda d: rezip(d, "UPDATE models SET format = 'html'"),
+        lambda d: rezip(d, "UPDATE model_gcodes SET stored_filename = '../catalog.db'"),
+        lambda d: rezip(d, "UPDATE print_settings SET link = 'javascript:alert(1)'"),
+    ],
+)
+def test_restore_rejects_without_touching_the_library(client, tmp_path, broken):
+    full_library(client)
+    before, disk = snapshot(client), files_on_disk(tmp_path)
+    r = restore(client, broken(client.get("/api/backup").content))
+    assert r.status_code == 400, r.text
+    assert snapshot(client) == before and files_on_disk(tmp_path) == disk
+    assert not list(tmp_path.glob("restoring-*")) and not list(tmp_path.glob("before-restore-*"))
+
+
+def test_restore_rolls_back_when_a_move_fails(client, tmp_path, monkeypatch):
+    full_library(client)
+    before, data = snapshot(client), client.get("/api/backup").content
+    rename = appmod.Path.rename
+
+    def flaky(self, target):
+        if self.name == "thumbnails" and self.parent.name.startswith("restoring-"):
+            raise OSError("disk error")
+        return rename(self, target)
+
+    monkeypatch.setattr(appmod.Path, "rename", flaky)
+    with pytest.raises(OSError):
+        restore(client, data)
+    monkeypatch.undo()
+    monkeypatch.setattr(appmod, "DATA_DIR", tmp_path)
+    assert snapshot(client) == before

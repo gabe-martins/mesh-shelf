@@ -29,7 +29,7 @@ export const thumbUrl = (id: string) => `/api/models/${id}/thumbnail`
 export function createModel(file: File, thumbnail: Blob, name: string, folderId = ''): Promise<Model> {
   const body = new FormData()
   body.append('file', file)
-  body.append('thumbnail', thumbnail, 'thumbnail.webp')
+  body.append('thumbnail', thumbnail, 'thumbnail')
   body.append('name', name)
   if (folderId) body.append('folder_id', folderId)
   return req('/api/models', { method: 'POST', body }).then((r) => r.json())
@@ -59,7 +59,16 @@ export type PrintSettingsInput = {
 }
 export type PrintSettings = PrintSettingsInput & { id: string; model_id: string; created_at: string }
 
-export type Printer = { id: number; brand: string; model: string; technology: string; default_nozzle: number | null }
+export type Printer = {
+  id: number
+  brand: string
+  model: string
+  technology: string
+  default_nozzle: number | null
+  build_volume_x: number | null
+  build_volume_y: number | null
+  build_volume_z: number | null
+}
 export const listPrinters = (): Promise<Printer[]> => req('/api/printers').then((r) => r.json())
 
 const json = (method: string, body: unknown): RequestInit => ({
@@ -131,6 +140,14 @@ export const listCosts = (modelId: string): Promise<Cost[]> => req(`/api/models/
 export const saveCost = (modelId: string, body: CostInputs & { label: string; gcode_id: string | null }): Promise<Cost> =>
   req(`/api/models/${modelId}/costs`, json('POST', body)).then((r) => r.json())
 export const deleteCost = (id: string) => req(`/api/costs/${id}`, { method: 'DELETE' })
+
+export type Restored = { models: number; gcodes: number; missing: number; previous: string }
+export const backupUrl = '/api/backup'
+export function restoreBackup(file: File): Promise<Restored> {
+  const body = new FormData()
+  body.append('file', file)
+  return req(backupUrl, { method: 'PUT', body }).then((r) => r.json())
+}
 
 // "Dec 04, 2026"
 export const formatDate = (iso: string) =>

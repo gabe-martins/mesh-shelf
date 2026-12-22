@@ -74,7 +74,7 @@ export function disposeObject(root: THREE.Object3D) {
 
 export const ISO_DIR = new THREE.Vector3(1, 1, 1)
 
-/** Render `object` offscreen at a fixed isometric angle and export a 640x400 WebP. */
+/** Render `object` offscreen at a fixed isometric angle and export a 640x400 WebP (PNG on Safari). */
 export async function renderThumbnail(object: THREE.Object3D): Promise<Blob> {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true })
   try {
@@ -87,8 +87,8 @@ export async function renderThumbnail(object: THREE.Object3D): Promise<Blob> {
     renderer.render(scene, camera)
     scene.remove(object)
     const blob = await new Promise<Blob | null>((ok) => renderer.domElement.toBlob(ok, 'image/webp', 0.9))
-    // Browsers without WebP encoding silently fall back to PNG; the API only accepts WebP.
-    if (!blob || blob.type !== 'image/webp') throw new Error('Your browser cannot generate WebP thumbnails.')
+    // Browsers without WebP encoding (Safari) fall back to PNG, which the API also accepts.
+    if (!blob) throw new Error('Your browser could not generate the thumbnail.')
     return blob
   } finally {
     renderer.dispose()

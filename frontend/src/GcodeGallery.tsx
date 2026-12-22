@@ -12,7 +12,7 @@ import {
   type Printer,
 } from './lib/api'
 import { Field, PrinterOptions, box } from './PrintSettings'
-import { Icon, btn } from './ui'
+import { Icon, acceptExt, btn } from './ui'
 
 // printed_at is a calendar date; parse it as local time so it doesn't shift a day.
 const day = (d: string) => formatDate(`${d}T00:00`)
@@ -90,7 +90,7 @@ export default function GcodeGallery({
         <input
           ref={input}
           type="file"
-          accept=".gcode"
+          accept={acceptExt('.gcode')}
           hidden
           onChange={(e) => {
             pick(e.target.files?.[0])

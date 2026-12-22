@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createModel, formatSize, type Folder, type Format } from './lib/api'
 import { disposeObject, loadModel, renderThumbnail } from './lib/three'
-import { Badge, Icon, btn } from './ui'
+import { Badge, Icon, acceptExt, btn } from './ui'
 
 type Prepared = {
   file: File
@@ -134,7 +134,7 @@ export default function UploadModal({
               <input
                 ref={input}
                 type="file"
-                accept=".stl,.3mf"
+                accept={acceptExt('.stl,.3mf')}
                 className="hidden"
                 onChange={(e) => pick(e.target.files?.[0])}
               />

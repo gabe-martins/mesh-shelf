@@ -2,11 +2,12 @@
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-import { fileUrl, formatSize, getModel, listGcodes, renameModel, thumbUrl, type Gcode, type Model } from './lib/api'
+import { fileUrl, formatSize, getModel, listGcodes, listPrinters, renameModel, thumbUrl, type Gcode, type Model, type Printer } from './lib/api'
 import DeleteModal from './DeleteModal'
 import GcodeGallery from './GcodeGallery'
 import CostsPanel from './CostsPanel'
-import PrintSettingsPanel from './PrintSettings'
+import PrintSettingsPanel, { PrinterOptions } from './PrintSettings'
+import { checkFit } from './lib/fit'
 import { addLights, disposeObject, frameCamera, loadModel } from './lib/three'
 import { Badge, Icon, ThemeToggle, btn, type IconName } from './ui'
 
@@ -30,7 +31,7 @@ export default function Viewer({ id }: { id: string }) {
   const three = useRef<Scene3D | null>(null)
   const [model, setModel] = useState<Model | null>(null)
   const [title, setTitle] = useState('')
-  const [info, setInfo] = useState<{ dims: string; triangles: number } | null>(null)
+  const [info, setInfo] = useState<{ dims: string; size: number[]; triangles: number } | null>(null)
   const [error, setError] = useState('')
   const [wireframe, setWireframe] = useState(false)
   const [showGrid, setShowGrid] = useState(true)
@@ -99,7 +100,8 @@ export default function Viewer({ id }: { id: string }) {
         scene.add(m.object, grid)
         controls.target.copy(frameCamera(camera, m.object, VIEW_DIR))
         three.current = { camera, controls, object: m.object, material: m.material, grid }
-        setInfo({ dims: [m.size.x, m.size.z, m.size.y].map((v) => Math.round(v)).join('×') + ' mm', triangles: m.triangles })
+        const size = [m.size.x, m.size.z, m.size.y] // viewer space is Y-up; this is the print's X, Y, Z
+        setInfo({ dims: size.map((v) => Math.round(v)).join('×') + ' mm', size, triangles: m.triangles })
       })
       .catch(() => !disposed && setError('Could not load the 3D model.'))
 
@@ -159,6 +161,8 @@ export default function Viewer({ id }: { id: string }) {
           {error || 'Loading model…'}
         </p>
       )}
+
+      {info && <FitCheck size={info.size} dims={info.dims} />}
 
       {view === 'gcode' && (
         <GcodeGallery
@@ -257,7 +261,7 @@ export default function Viewer({ id }: { id: string }) {
       </header>
 
       {info && error && (
-        <p role="alert" className="absolute top-24 left-1/2 -translate-x-1/2 text-sm text-red-400">
+        <p role="alert" className="absolute top-32 left-1/2 -translate-x-1/2 text-sm text-red-400">
           {error}
         </p>
       )}
@@ -300,6 +304,50 @@ export default function Viewer({ id }: { id: string }) {
       {showSettings && model && <PrintSettingsPanel modelId={model.id} onClose={() => setShowSettings(false)} />}
       {showCosts && model && <CostsPanel modelId={model.id} gcodes={gcodes ?? []} onClose={() => setShowCosts(false)} />}
       {deleting && model && <DeleteModal model={model} onClose={() => setDeleting(false)} />}
+    </div>
+  )
+}
+
+const FIT = {
+  fits: { icon: 'check', tone: 'text-emerald-400 light:text-emerald-700', text: 'Fits' },
+  reorient: { icon: 'auto-rotate', tone: 'text-accent', text: 'Fits on another side:' },
+  'too-big': { icon: 'alert-triangle', tone: 'text-red-400', text: 'Too big for' },
+} as const
+
+// Pill under the header; the native select on top of it picks the printer, remembered in this browser.
+function FitCheck({ size, dims }: { size: number[]; dims: string }) {
+  const [printers, setPrinters] = useState<Printer[]>([])
+  const [name, setName] = useState(() => localStorage.getItem('printer') ?? '')
+  // Optional extra: if the list fails to load, the pill just does not show.
+  useEffect(() => void listPrinters().then(setPrinters, () => {}), [])
+
+  const label = (p: Printer) => `${p.brand} ${p.model}`
+  const volume = (p: Printer) => [p.build_volume_x, p.build_volume_y, p.build_volume_z]
+  const options = printers.filter((p) => volume(p).every(Boolean))
+  if (!options.length) return null
+  const printer = options.find((p) => label(p) === name)
+  const fit = printer && FIT[checkFit(size, volume(printer) as number[])]
+
+  return (
+    <div className="absolute top-[76px] left-3 flex h-9 max-w-[calc(100%-24px)] items-center gap-2 rounded-lg border border-line bg-bg/70 px-3 text-xs text-muted has-focus-visible:outline-2 has-focus-visible:outline-accent lg:top-[92px] lg:left-6">
+      <Icon name={fit?.icon ?? 'wireframe'} className={`size-4 ${fit?.tone ?? ''}`} />
+      <span className="shrink-0 font-mono lg:hidden">{dims}</span>
+      <span role="status" className={`truncate font-medium ${fit?.tone ?? ''}`}>
+        {fit ? `${fit.text} ${name}` : 'Does it fit my printer?'}
+      </span>
+      <Icon name="chevron-down" className="size-3.5" />
+      <select
+        value={printer ? name : ''}
+        onChange={(e) => {
+          localStorage.setItem('printer', e.target.value)
+          setName(e.target.value)
+        }}
+        aria-label="Check the size against a printer"
+        className="absolute inset-0 cursor-pointer opacity-0"
+      >
+        <option value="">No printer</option>
+        <PrinterOptions printers={options} value={label} />
+      </select>
     </div>
   )
 }

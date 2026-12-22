@@ -2,16 +2,20 @@
 import json
 import os
 import re
+import shutil
 import sqlite3
 import struct
+import tempfile
 import uuid
+import zipfile
+import zlib
 from contextlib import asynccontextmanager, closing
 from datetime import date, datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
@@ -26,8 +30,8 @@ PRINTERS = json.loads((ROOT / "resources" / "printers.json").read_text())
 PRINTER_NAMES = {f"{p['brand']} {p['model']}" for p in PRINTERS}
 
 
-def db() -> sqlite3.Connection:
-    conn = sqlite3.connect(DATA_DIR / "catalog.db")
+def db(root: Path | None = None) -> sqlite3.Connection:
+    conn = sqlite3.connect((root or DATA_DIR) / "catalog.db")
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -37,18 +41,20 @@ def model_path(mid: str, fmt: str) -> Path:
 
 
 def thumb_path(mid: str) -> Path:
-    return DATA_DIR / "thumbnails" / f"{mid}.webp"
+    # Safari cannot encode WebP, so models added from an iPhone have a PNG.
+    png = DATA_DIR / "thumbnails" / f"{mid}.png"
+    return png if png.exists() else png.with_suffix(".webp")
 
 
 def gcode_path(stored_filename: str) -> Path:
     return DATA_DIR / "gcodes" / stored_filename
 
 
-def init_storage() -> None:
-    (DATA_DIR / "models").mkdir(parents=True, exist_ok=True)
-    (DATA_DIR / "thumbnails").mkdir(parents=True, exist_ok=True)
-    (DATA_DIR / "gcodes").mkdir(parents=True, exist_ok=True)
-    with closing(db()) as conn, conn:
+def init_storage(root: Path | None = None) -> None:
+    root = root or DATA_DIR
+    for name in ("models", "thumbnails", "gcodes"):
+        (root / name).mkdir(parents=True, exist_ok=True)
+    with closing(db(root)) as conn, conn:
         conn.execute(
             """CREATE TABLE IF NOT EXISTS models (
                 id TEXT PRIMARY KEY,
@@ -212,9 +218,12 @@ def create_model(
         if not valid_model(mpath, fmt, size):
             raise HTTPException(400, f"Invalid or corrupted .{fmt.upper()} file.")
         save(thumbnail, tpath, MAX_THUMB)
-        head = tpath.open("rb").read(12)
-        if head[:4] != b"RIFF" or head[8:12] != b"WEBP":
-            raise HTTPException(400, "Invalid thumbnail (WebP expected).")
+        with tpath.open("rb") as f:
+            head = f.read(12)
+        if head[:8] == b"\x89PNG\r\n\x1a\n":
+            tpath = tpath.rename(tpath.with_suffix(".png"))
+        elif head[:4] != b"RIFF" or head[8:12] != b"WEBP":
+            raise HTTPException(400, "Invalid thumbnail (WebP or PNG expected).")
         row = {
             "id": mid,
             "name": (name.strip() or Path(original).stem)[:200],
@@ -382,7 +391,8 @@ def download_model(mid: uuid.UUID):
 def get_thumbnail(mid: uuid.UUID):
     with closing(db()) as conn:
         row = get_row(conn, mid)
-    return FileResponse(thumb_path(row["id"]), media_type="image/webp")
+    path = thumb_path(row["id"])
+    return FileResponse(path, media_type=f"image/{path.suffix[1:]}")
 
 
 class PrintSettings(BaseModel):
@@ -678,6 +688,153 @@ def delete_cost(cid: uuid.UUID):
     with closing(db()) as conn, conn:
         if not conn.execute("DELETE FROM model_costs WHERE id = ?", (str(cid),)).rowcount:
             raise HTTPException(404, "Saved cost not found.")
+
+
+# Parents before children. The .zip has the same layout as DATA_DIR, so it can also be unzipped there by hand.
+BACKUP_TABLES = ("folders", "models", "printers", "print_settings", "model_gcodes", "model_costs")
+
+
+class ZipBuffer:
+    """Write-only target for zipfile: hands over what was written so the .zip is streamed, never held whole."""
+
+    def __init__(self):
+        self.parts = []
+
+    def write(self, data) -> int:
+        self.parts.append(bytes(data))
+        return len(data)
+
+    def flush(self) -> None:
+        pass
+
+    def take(self) -> bytes:
+        data = b"".join(self.parts)
+        self.parts.clear()
+        return data
+
+
+@app.get("/api/backup")
+def download_backup():
+    with tempfile.TemporaryDirectory() as tmp:
+        with closing(db()) as conn, closing(db(Path(tmp))) as snap:
+            conn.backup(snap)  # consistent even if someone is uploading
+            files = [model_path(m["id"], m["format"]) for m in snap.execute("SELECT id, format FROM models")]
+            files += [thumb_path(m["id"]) for m in snap.execute("SELECT id FROM models")]
+            files += [gcode_path(g["stored_filename"]) for g in snap.execute("SELECT stored_filename FROM model_gcodes")]
+        catalog = (Path(tmp) / "catalog.db").read_bytes()
+
+    def stream():
+        buf = ZipBuffer()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as z:
+            z.writestr("catalog.db", catalog)
+            for p in files:
+                try:
+                    src = p.open("rb")
+                except FileNotFoundError:  # deleted meanwhile; one lost file must not block the backup
+                    continue
+                with src, z.open(p.relative_to(DATA_DIR).as_posix(), "w", force_zip64=True) as dst:
+                    while chunk := src.read(1 << 20):
+                        dst.write(chunk)
+                        yield buf.take()
+        yield buf.take()
+
+    name = f"meshshelf-backup-{date.today().isoformat()}.zip"
+    return StreamingResponse(
+        stream(), media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="{name}"'}
+    )
+
+
+def is_uuid(value) -> bool:
+    try:
+        return str(uuid.UUID(value)) == value
+    except (ValueError, TypeError, AttributeError):
+        return False
+
+
+def unpack_backup(z: zipfile.ZipFile, stage: Path) -> dict:
+    """Rebuild a full data folder in `stage`. Rows are copied into a fresh schema, so older backups also work."""
+    names = set(z.namelist())
+    if "catalog.db" not in names:
+        raise ValueError("no catalog")
+    if sum(i.file_size for i in z.infolist()) > shutil.disk_usage(stage).free:
+        raise HTTPException(507, "Not enough disk space on the server to restore this backup.")
+
+    def extract(name: str, dest: Path) -> bool:
+        if name not in names:
+            return False
+        with z.open(name) as src, dest.open("wb") as out:
+            shutil.copyfileobj(src, out, 1 << 20)
+        return True
+
+    source = stage / "source.db"
+    extract("catalog.db", source)
+    init_storage(stage)
+    with closing(sqlite3.connect(source)) as old, closing(db(stage)) as new, new:
+        old.execute("PRAGMA trusted_schema = OFF")
+        new.execute("DELETE FROM printers")  # keep the ids the G-codes point to
+        for table in BACKUP_TABLES:
+            known = {c[1] for c in old.execute(f"PRAGMA table_info({table})")}
+            cols = [c["name"] for c in new.execute(f"PRAGMA table_info({table})") if c["name"] in known]
+            if cols:
+                new.executemany(
+                    f"INSERT INTO {table} ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})",
+                    old.execute(f"SELECT {', '.join(cols)} FROM {table}"),
+                )
+            elif table == "models":
+                raise ValueError("not a MeshShelf catalog")
+        models = new.execute("SELECT id, format FROM models").fetchall()
+        gcodes = new.execute("SELECT id, stored_filename FROM model_gcodes").fetchall()
+        # Same guarantees as an upload: paths only from UUIDs, links only http(s).
+        if not all(is_uuid(m["id"]) and m["format"] in FORMATS for m in models):
+            raise ValueError("bad model row")
+        if not all(is_uuid(g["id"]) and g["stored_filename"] == f"{g['id']}.gcode" for g in gcodes):
+            raise ValueError("bad G-code row")
+        for s in new.execute("SELECT link FROM print_settings"):
+            PrintSettings.http_only(s["link"])
+    source.unlink()
+    init_storage(stage)  # add printers newer than the backup
+
+    missing = 0
+    for m in models:
+        name = f"models/{m['id']}.{m['format']}"
+        missing += not extract(name, stage / name)
+        for ext in ("webp", "png"):
+            name = f"thumbnails/{m['id']}.{ext}"
+            extract(name, stage / name)
+    for g in gcodes:
+        name = f"gcodes/{g['stored_filename']}"
+        missing += not extract(name, stage / name)
+    return {"models": len(models), "gcodes": len(gcodes), "missing": missing}
+
+
+# PUT, not POST: browsers never send it cross-site without a CORS preflight, so another web page cannot trigger it.
+@app.put("/api/backup")
+def restore_backup(file: UploadFile = File(...)):
+    """Replace the whole library. The current one is moved to DATA_DIR/before-restore-*, never deleted."""
+    stage = DATA_DIR / f"restoring-{uuid.uuid4()}"
+    stage.mkdir()
+    try:
+        try:
+            with zipfile.ZipFile(file.file) as z:
+                result = unpack_backup(z, stage)
+        except (ValueError, zipfile.BadZipFile, zlib.error, EOFError, RuntimeError, sqlite3.Error):
+            raise HTTPException(400, "This file is not a valid MeshShelf backup. Nothing was changed.")
+        keep = DATA_DIR / f"before-restore-{datetime.now():%Y%m%d-%H%M%S-%f}"
+        keep.mkdir()
+        moved = []
+        # shortcut: an upload running during these renames can lose its file, add a lock if several people use the app
+        try:
+            for name in ("catalog.db", "models", "thumbnails", "gcodes"):
+                for src, dst in ((DATA_DIR / name, keep / name), (stage / name, DATA_DIR / name)):
+                    src.rename(dst)
+                    moved.append((src, dst))
+        except BaseException:
+            for src, dst in reversed(moved):
+                dst.rename(src)
+            raise
+        return {**result, "previous": keep.name}
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)
 
 
 if DIST.is_dir():

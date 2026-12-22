@@ -60,6 +60,9 @@ export function Icon({ name, className = 'size-5' }: { name: IconName; className
   )
 }
 
+// iOS greys out extensions it does not know, so on touch every file can be picked; the type is checked afterwards.
+export const acceptExt = (exts: string) => (matchMedia('(pointer: coarse)').matches ? undefined : exts)
+
 export const btn = {
   base: 'btn',
   primary: 'bg-accent text-on-accent hover:bg-orange-400',

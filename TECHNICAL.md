@@ -65,7 +65,7 @@ mesh-shelf/
 | Method | Route | Description |
 |---|---|---|
 | `GET` | `/api/models` | Lists models, newest first. `?folder_id=<id>` or `?folder_id=uncategorized` filters by folder |
-| `POST` | `/api/models` | Multipart upload: `file` (.stl/.3mf), `thumbnail` (WebP), `name` |
+| `POST` | `/api/models` | Multipart upload: `file` (.stl/.3mf), `thumbnail` (WebP or PNG), `name` |
 | `GET` | `/api/models/{id}` | Metadata for one model |
 | `PATCH` | `/api/models/{id}` | Renames and/or moves (`{"name": "..."}`, `{"folder_id": "<id>" \| null}`) |
 | `GET` | `/api/folders` | `{folders: [{id, name, created_at, model_count}] by name, total_models, uncategorized_models}` |
@@ -74,7 +74,7 @@ mesh-shelf/
 | `DELETE` | `/api/folders/{id}` | Deletes the folder; its models become uncategorized, nothing else is touched |
 | `DELETE` | `/api/models/{id}` | Removes the record, file, thumbnail, print settings and G-codes |
 | `GET` | `/api/models/{id}/file` | Downloads the file with its original name |
-| `GET` | `/api/models/{id}/thumbnail` | WebP thumbnail |
+| `GET` | `/api/models/{id}/thumbnail` | WebP or PNG thumbnail |
 | `GET` | `/api/printers` | Printer list from `resources/printers.json` |
 | `GET` | `/api/models/{id}/print-settings` | Saved print settings, newest first |
 | `POST` | `/api/models/{id}/print-settings` | Saves one (JSON: printer, material, nozzle_mm, layer_mm, infill_pct, supports, nozzle_temp, bed_temp, notes, link) |
@@ -88,6 +88,8 @@ mesh-shelf/
 | `GET` | `/api/models/{id}/costs` | Saved cost quotes, newest first |
 | `POST` | `/api/models/{id}/costs` | Saves one: `label`, optional `gcode_id` (must belong to the model), and the 8 calculator inputs |
 | `DELETE` | `/api/costs/{cid}` | Removes one |
+| `GET` | `/api/backup` | Streams `meshshelf-backup-<date>.zip` with the whole library |
+| `PUT` | `/api/backup` | Multipart `file` (.zip): replaces the library. Returns `{models, gcodes, missing, previous}` |
 
 `id` is always a UUID; any other value returns 422. Error messages are in English.
 
@@ -109,22 +111,25 @@ mesh-shelf/
 - **Validation by content, not by extension:**
   - 3MF must start with the ZIP signature (`PK\x03\x04`);
   - binary STL must be exactly `84 + 50 × triangles` bytes; ASCII STL starts with `solid`;
-  - the thumbnail must have a RIFF/WEBP header;
+  - the thumbnail must have a RIFF/WEBP or PNG header;
   - a G-code must be a non-empty `.gcode` with no NUL bytes in its first 4 KB (plain text).
 - **Limits:** models and G-codes up to `MAX_UPLOAD_MB` (default 200 MB), thumbnails up to 5 MB. Uploads are written in chunks and aborted with 413 once the limit is exceeded.
 - **Atomic upload:** if any step fails, both written files are deleted.
 - **Atomic delete:** files are renamed to `.deleting`, the record is deleted in a transaction, and only then are the files removed. If anything fails, the names are restored.
-- **No authentication**, by MVP scope. Anyone on the network can read, upload and delete.
+- **Backup:** the `.zip` has the same layout as `DATA_DIR` (a consistent SQLite snapshot plus the files the catalog points to), so it can also be unzipped there by hand with the server stopped.
+- **Restore:** the `.zip` is rebuilt in `DATA_DIR/restoring-*` with a fresh schema and the same checks as an upload (UUID names, known formats, http(s) links), then swapped in by renaming. Any failure leaves the current library untouched. The replaced library goes to `DATA_DIR/before-restore-<timestamp>/` and is never deleted automatically: remove it by hand to free the space. `MAX_UPLOAD_MB` does not apply here.
+- **No authentication**, by MVP scope. Anyone on the network can read, upload, delete, and download or replace the whole library.
 
 ## Frontend
 
-- **Upload:** the file is read in the browser and loaded by Three.js. The part is centered with `Box3`, rendered in an offscreen `WebGLRenderer` (640×400, isometric angle) and exported with `canvas.toBlob('image/webp')`. The preview shows format, size, dimensions in mm and triangle count.
+- **Upload:** the file is read in the browser and loaded by Three.js. The part is centered with `Box3`, rendered in an offscreen `WebGLRenderer` (640×400, isometric angle) and exported with `canvas.toBlob('image/webp')`; Safari cannot encode WebP and sends a PNG instead. On touch devices the file picker shows every file, because iOS greys out extensions it does not know; the type is checked after picking. The preview shows format, size, dimensions in mm and triangle count.
 - **Viewer:**
   - matte `MeshStandardMaterial` and three-point lighting;
   - camera framed by the bounding sphere;
   - grid at the base of the part;
   - controls: center camera, wireframe, show grid and auto-rotate;
   - title editable in place (PATCH);
+  - printer fit (`lib/fit.ts`): compares the part's bounding box with the build volume in `resources/printers.json`, at any angle on the bed, then lying on another side. It does not count skirt, brim or supports. The printer is kept in `localStorage`;
   - **Print Settings** panel (Figma 05 and 07): saved settings as cards with notes and the reference link (opens in a new tab); add, edit and delete;
   - **Folders** (gallery): strip with All / No folder / one pill per folder and counts; click to filter, double-click or pencil to rename, trash to delete (asks first); drag a card onto a pill to move it, with a "Move to folder" select on each card as the touch fallback (a folder icon below 1024 px); below 1024 px the strip stays fixed at the top with the header; the upload dialog can pick a folder;
   - **G-code** view (Figma 08): cards with the model thumbnail, slicer, printer, material, layer height, print time, filament, notes and print date; upload by button or drop, download and delete;
@@ -196,13 +201,13 @@ Backend tests cover:
 - stripping paths from the original file name;
 - rejecting an invalid format, a truncated STL, a fake 3MF and an invalid thumbnail, without leaving orphan files;
 - ASCII STL;
-- a malformed id.
+- a malformed id;
+- backup and restore: round trip, older and incomplete backups, invalid or malicious files, and rollback when a move fails.
 
 There are no automated UI tests.
 
 ## Known limitations
 
-- **Safari:** may not generate WebP thumbnails. In that case the upload shows an error; use Chrome or Firefox.
 - **Upload limit:** the "up to 200 MB" text in the UI is hard-coded and does not follow `MAX_UPLOAD_MB`.
 - **Viewer:** the orientation gizmo and zoom indicator from the design were not implemented.
 - **Pinned dependency:** `opentelemetry-api<1.46`, to work around an incompatibility with the current FastAPI. Details in `backend/requirements.txt`.

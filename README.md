@@ -51,6 +51,12 @@ Click **G-code** in the viewer to keep the sliced files of your good prints next
 ### Keep it tidy with folders
 Make folders with **New folder**, then drag a model card onto a folder to move it (on a phone, tap the folder icon on the card). A folder only groups models: deleting it never deletes the models, they go back to "No folder".
 
+### Check that it fits your printer
+In the viewer, tap **Does it fit my printer?** and pick your printer. MeshShelf compares the part's measurements with the printer's build volume and tells you if it fits, fits lying on another side, or is too big. Your printer is remembered on each device.
+
+### Back up everything
+At the bottom of the gallery, **Backup & restore** downloads one `.zip` with all your models, G-codes, folders, settings and costs. To bring it back, choose the same file there: it replaces the library, and the one you had is kept in a separate folder on the server.
+
 ### Light or dark
 The sun/moon button at the top switches between the dark and light themes. MeshShelf remembers your choice on each device.
 
