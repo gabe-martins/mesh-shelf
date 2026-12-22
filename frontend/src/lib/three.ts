@@ -74,24 +74,60 @@ export function disposeObject(root: THREE.Object3D) {
 
 export const ISO_DIR = new THREE.Vector3(1, 1, 1)
 
-/** Render `object` offscreen at a fixed isometric angle and export a 640x400 WebP (PNG on Safari). */
-export async function renderThumbnail(object: THREE.Object3D): Promise<Blob> {
+const THUMB_W = 640
+const THUMB_H = 400
+
+/** Export as WebP. Browsers that cannot encode it (Safari) fall back to PNG, which the API also accepts. */
+async function toImage(canvas: HTMLCanvasElement): Promise<Blob> {
+  const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, 'image/webp', 0.9))
+  if (!blob) throw new Error('Your browser could not generate the thumbnail.')
+  return blob
+}
+
+/** Render `object` offscreen from `dir`, framed to fill a 640x400 image. The object goes back to its scene. */
+export async function renderThumbnail(object: THREE.Object3D, dir = ISO_DIR): Promise<Blob> {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true })
   try {
-    renderer.setSize(640, 400, false)
+    renderer.setSize(THUMB_W, THUMB_H, false)
     const scene = new THREE.Scene()
     addLights(scene)
+    const parent = object.parent
     scene.add(object)
-    const camera = new THREE.PerspectiveCamera(30, 640 / 400)
-    frameCamera(camera, object, ISO_DIR)
-    renderer.render(scene, camera)
-    scene.remove(object)
-    const blob = await new Promise<Blob | null>((ok) => renderer.domElement.toBlob(ok, 'image/webp', 0.9))
-    // Browsers without WebP encoding (Safari) fall back to PNG, which the API also accepts.
-    if (!blob) throw new Error('Your browser could not generate the thumbnail.')
-    return blob
+    try {
+      const camera = new THREE.PerspectiveCamera(30, THUMB_W / THUMB_H)
+      frameCamera(camera, object, dir)
+      renderer.render(scene, camera)
+    } finally {
+      if (parent) parent.add(object)
+      else scene.remove(object)
+    }
+    return await toImage(renderer.domElement)
   } finally {
     renderer.dispose()
     renderer.forceContextLoss()
+  }
+}
+
+/** Turn a photo into a 640x400 thumbnail: the center is kept and the sides that do not fit are cut. */
+export async function photoThumbnail(file: File): Promise<Blob> {
+  const url = URL.createObjectURL(file)
+  try {
+    const img = new Image()
+    img.src = url
+    await img.decode().catch(() => {
+      throw new Error('Could not open this image. Try a JPG or PNG.')
+    })
+    const canvas = document.createElement('canvas')
+    canvas.width = THUMB_W
+    canvas.height = THUMB_H
+    const scale = Math.max(THUMB_W / img.naturalWidth, THUMB_H / img.naturalHeight)
+    const w = img.naturalWidth * scale
+    const h = img.naturalHeight * scale
+    const ctx = canvas.getContext('2d')!
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(img, (THUMB_W - w) / 2, (THUMB_H - h) / 2, w, h)
+    return await toImage(canvas)
+  } finally {
+    URL.revokeObjectURL(url)
   }
 }

@@ -8,6 +8,7 @@ export type Model = {
   size_bytes: number
   created_at: string
   folder_id: string | null
+  thumb_version: number
 }
 
 async function req(url: string, init?: RequestInit) {
@@ -24,7 +25,8 @@ async function req(url: string, init?: RequestInit) {
 export const listModels = (): Promise<Model[]> => req('/api/models').then((r) => r.json())
 export const getModel = (id: string): Promise<Model> => req(`/api/models/${id}`).then((r) => r.json())
 export const fileUrl = (id: string) => `/api/models/${id}/file`
-export const thumbUrl = (id: string) => `/api/models/${id}/thumbnail`
+// The version changes when the thumbnail is replaced, so the browser does not show the cached one.
+export const thumbUrl = (m: Model) => `/api/models/${m.id}/thumbnail?v=${m.thumb_version}`
 
 export function createModel(file: File, thumbnail: Blob, name: string, folderId = ''): Promise<Model> {
   const body = new FormData()
@@ -33,6 +35,12 @@ export function createModel(file: File, thumbnail: Blob, name: string, folderId 
   body.append('name', name)
   if (folderId) body.append('folder_id', folderId)
   return req('/api/models', { method: 'POST', body }).then((r) => r.json())
+}
+
+export function replaceThumbnail(id: string, thumbnail: Blob): Promise<Model> {
+  const body = new FormData()
+  body.append('thumbnail', thumbnail, 'thumbnail')
+  return req(`/api/models/${id}/thumbnail`, { method: 'PUT', body }).then((r) => r.json())
 }
 
 export const deleteModel = (id: string) => req(`/api/models/${id}`, { method: 'DELETE' })

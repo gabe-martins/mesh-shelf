@@ -108,7 +108,7 @@ export default function AttachModal({
                       onClick={() => setModelId(m.id)}
                       className={`flex w-full items-center gap-3 rounded-[10px] border p-2.5 text-left focus-visible:outline-2 focus-visible:outline-accent ${on ? 'border-accent/70 bg-accent/10' : 'border-line bg-bg hover:border-accent/40'}`}
                     >
-                      <img src={thumbUrl(m.id)} alt="" className="h-11 w-16 shrink-0 rounded-lg bg-thumb object-contain" />
+                      <img src={thumbUrl(m)} alt="" className="h-11 w-16 shrink-0 rounded-lg bg-thumb object-contain" />
                       <span className="flex min-w-0 flex-1 flex-col gap-1">
                         <span className="truncate text-sm font-medium">{m.name}</span>
                         <span className="flex items-center gap-1.5 self-start rounded-md border border-line bg-elevated px-1.5 py-0.5 text-xs text-muted">

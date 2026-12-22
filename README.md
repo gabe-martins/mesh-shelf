@@ -27,7 +27,7 @@ You can also show only one file type (`.STL` or `.3MF`).
 ![Filter showing only 3MF files](midia/03_filtro_3mf.jpg)
 
 ### Add a new model
-Click **Add Model** and drag the file into the window. MeshShelf creates the picture of the part on its own, shows its measurements, and only asks for an easy-to-remember name.
+Click **Add Model** and drag the file into the window. MeshShelf creates the picture of the part on its own, shows its measurements, and only asks for an easy-to-remember name. Drop several files at once to add them all to the same folder.
 
 ![Add model window](midia/07_adicionar_modelo.jpg)
 
@@ -53,6 +53,9 @@ Make folders with **New folder**, then drag a model card onto a folder to move i
 
 ### Check that it fits your printer
 In the viewer, tap **Does it fit my printer?** and pick your printer. MeshShelf compares the part's measurements with the printer's build volume and tells you if it fits, fits lying on another side, or is too big. Your printer is remembered on each device.
+
+### Choose the picture
+In the viewer, turn the part to the angle you like and tap the camera button to use it as the thumbnail, or pick a photo of the printed part.
 
 ### Back up everything
 At the bottom of the gallery, **Backup & restore** downloads one `.zip` with all your models, G-codes, folders, settings and costs. To bring it back, choose the same file there: it replaces the library, and the one you had is kept in a separate folder on the server.

@@ -6,9 +6,10 @@ import { fileUrl, formatSize, getModel, listGcodes, listPrinters, renameModel, t
 import DeleteModal from './DeleteModal'
 import GcodeGallery from './GcodeGallery'
 import CostsPanel from './CostsPanel'
+import ThumbnailModal from './ThumbnailModal'
 import PrintSettingsPanel, { PrinterOptions } from './PrintSettings'
 import { checkFit } from './lib/fit'
-import { addLights, disposeObject, frameCamera, loadModel } from './lib/three'
+import { addLights, disposeObject, frameCamera, loadModel, renderThumbnail } from './lib/three'
 import { Badge, Icon, ThemeToggle, btn, type IconName } from './ui'
 
 type Scene3D = {
@@ -37,6 +38,7 @@ export default function Viewer({ id }: { id: string }) {
   const [showGrid, setShowGrid] = useState(true)
   const [autoRotate, setAutoRotate] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [editingThumb, setEditingThumb] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
   const [showCosts, setShowCosts] = useState(false)
   const [view, setView] = useState<'3d' | 'gcode'>('3d')
@@ -130,6 +132,13 @@ export default function Viewer({ id }: { id: string }) {
     if (t) t.controls.target.copy(frameCamera(t.camera, t.object, VIEW_DIR))
   }
 
+  // The angle on screen, with the part framed like every other thumbnail.
+  function renderView() {
+    const t = three.current
+    if (!t) return Promise.reject(new Error('Could not load the 3D model.'))
+    return renderThumbnail(t.object, t.camera.position.clone().sub(t.controls.target))
+  }
+
   async function commitTitle() {
     const name = title.trim()
     if (!model || name === model.name) return setTitle(model?.name ?? '')
@@ -149,6 +158,7 @@ export default function Viewer({ id }: { id: string }) {
     ['wireframe', 'Wireframe', wireframe, () => setWireframe(!wireframe)],
     ['grid', 'Show Grid', showGrid, () => setShowGrid(!showGrid)],
     ['auto-rotate', 'Auto-Rotate', autoRotate, () => setAutoRotate(!autoRotate)],
+    ['camera', 'Change Thumbnail', null, () => setEditingThumb(true)],
   ]
   const glass = 'border border-line bg-elevated/78 backdrop-blur-[16px] shadow-[0_8px_24px_color-mix(in_srgb,var(--color-shadow)_35%,transparent)]'
 
@@ -164,10 +174,10 @@ export default function Viewer({ id }: { id: string }) {
 
       {info && <FitCheck size={info.size} dims={info.dims} />}
 
-      {view === 'gcode' && (
+      {view === 'gcode' && model && (
         <GcodeGallery
           modelId={id}
-          thumb={thumbUrl(id)}
+          thumb={thumbUrl(model)}
           items={gcodes}
           onChange={loadGcodes}
           onShow3D={() => setView('3d')}
@@ -303,6 +313,17 @@ export default function Viewer({ id }: { id: string }) {
 
       {showSettings && model && <PrintSettingsPanel modelId={model.id} onClose={() => setShowSettings(false)} />}
       {showCosts && model && <CostsPanel modelId={model.id} gcodes={gcodes ?? []} onClose={() => setShowCosts(false)} />}
+      {editingThumb && model && (
+        <ThumbnailModal
+          model={model}
+          renderView={renderView}
+          onClose={() => setEditingThumb(false)}
+          onSaved={(m) => {
+            setModel(m)
+            setEditingThumb(false)
+          }}
+        />
+      )}
       {deleting && model && <DeleteModal model={model} onClose={() => setDeleting(false)} />}
     </div>
   )

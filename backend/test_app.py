@@ -1,4 +1,5 @@
 import io
+import os
 import sqlite3
 import struct
 import uuid
@@ -276,6 +277,31 @@ def test_costs_attach_validate_and_cascade(client):
     assert client.get(f"/api/models/{mid}/costs").status_code == 404
 
 
+def test_replace_thumbnail(client, tmp_path):
+    m = upload(client).json()
+    url = f"/api/models/{m['id']}/thumbnail"
+    put = lambda data, u=url: client.put(u, files={"thumbnail": ("t", data)})
+    old = tmp_path / "thumbnails" / f"{m['id']}.webp"
+    os.utime(old, (1, 1))
+
+    # WebP -> PNG -> WebP: only the newest one is left, and the version in the URL changes.
+    r = put(PNG)
+    assert r.status_code == 200 and r.json()["thumb_version"] > 1000
+    assert client.get("/api/models").json() == [r.json()] and client.get(f"/api/models/{m['id']}").json() == r.json()
+    assert client.get(url).content == PNG and client.get(url).headers["content-type"] == "image/png"
+    assert files_on_disk(tmp_path) == sorted([f"{m['id']}.stl", f"{m['id']}.png"])
+    new = WEBP + b"new"
+    assert put(new).status_code == 200 and client.get(url).content == new
+    assert files_on_disk(tmp_path) == sorted([f"{m['id']}.stl", f"{m['id']}.webp"])
+
+    # A rejected image keeps the current one and leaves nothing behind.
+    assert put(b"<svg/>").status_code == 400
+    assert put(PNG + b"\0" * appmod.MAX_THUMB).status_code == 413
+    assert client.get(url).content == new
+    assert files_on_disk(tmp_path) == sorted([f"{m['id']}.stl", f"{m['id']}.webp"])
+    assert put(PNG, f"/api/models/{uuid.uuid4()}/thumbnail").status_code == 404
+
+
 def test_png_thumbnail_from_safari(client, tmp_path):
     m = upload(client, thumb=PNG).json()
     r = client.get(f"/api/models/{m['id']}/thumbnail")
@@ -311,6 +337,8 @@ def snapshot(client):
     per_model = [
         [client.get(f"/api/models/{m['id']}/{x}").json() for x in ("gcodes", "costs", "print-settings")] for m in models
     ]
+    for m in models:
+        del m["thumb_version"]  # restored files are new, so this changes on purpose
     return models, client.get("/api/folders").json(), per_model
 
 

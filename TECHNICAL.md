@@ -41,7 +41,8 @@ mesh-shelf/
 ├── frontend/src/
 │   ├── main.tsx            # hash routing (#/ and #/modelo/<id>)
 │   ├── Gallery.tsx         # gallery, search, filters
-│   ├── UploadModal.tsx     # dropzone → preview → save
+│   ├── UploadModal.tsx     # dropzone → preview (or a list, for several files) → save
+│   ├── ThumbnailModal.tsx  # new thumbnail from the current view or a photo
 │   ├── Viewer.tsx          # 3D viewer
 │   ├── FolderBar.tsx       # flat folder strip: filter, create, rename, delete, drop targets
 │   ├── PrintSettings.tsx   # print settings panel and form
@@ -75,6 +76,7 @@ mesh-shelf/
 | `DELETE` | `/api/models/{id}` | Removes the record, file, thumbnail, print settings and G-codes |
 | `GET` | `/api/models/{id}/file` | Downloads the file with its original name |
 | `GET` | `/api/models/{id}/thumbnail` | WebP or PNG thumbnail |
+| `PUT` | `/api/models/{id}/thumbnail` | Multipart `thumbnail` (WebP or PNG): replaces it and returns the model |
 | `GET` | `/api/printers` | Printer list from `resources/printers.json` |
 | `GET` | `/api/models/{id}/print-settings` | Saved print settings, newest first |
 | `POST` | `/api/models/{id}/print-settings` | Saves one (JSON: printer, material, nozzle_mm, layer_mm, infill_pct, supports, nozzle_temp, bed_temp, notes, link) |
@@ -115,6 +117,7 @@ mesh-shelf/
   - a G-code must be a non-empty `.gcode` with no NUL bytes in its first 4 KB (plain text).
 - **Limits:** models and G-codes up to `MAX_UPLOAD_MB` (default 200 MB), thumbnails up to 5 MB. Uploads are written in chunks and aborted with 413 once the limit is exceeded.
 - **Atomic upload:** if any step fails, both written files are deleted.
+- **Thumbnail replacement:** the new image is validated in a temporary file and then renamed over the current one, so a rejected image changes nothing. Models carry `thumb_version` (the file's modification time, not a column), which the UI puts in the thumbnail URL so browsers do not show the cached image.
 - **Atomic delete:** files are renamed to `.deleting`, the record is deleted in a transaction, and only then are the files removed. If anything fails, the names are restored.
 - **Backup:** the `.zip` has the same layout as `DATA_DIR` (a consistent SQLite snapshot plus the files the catalog points to), so it can also be unzipped there by hand with the server stopped.
 - **Restore:** the `.zip` is rebuilt in `DATA_DIR/restoring-*` with a fresh schema and the same checks as an upload (UUID names, known formats, http(s) links), then swapped in by renaming. Any failure leaves the current library untouched. The replaced library goes to `DATA_DIR/before-restore-<timestamp>/` and is never deleted automatically: remove it by hand to free the space. `MAX_UPLOAD_MB` does not apply here.
@@ -123,12 +126,14 @@ mesh-shelf/
 ## Frontend
 
 - **Upload:** the file is read in the browser and loaded by Three.js. The part is centered with `Box3`, rendered in an offscreen `WebGLRenderer` (640×400, isometric angle) and exported with `canvas.toBlob('image/webp')`; Safari cannot encode WebP and sends a PNG instead. On touch devices the file picker shows every file, because iOS greys out extensions it does not know; the type is checked after picking. The preview shows format, size, dimensions in mm and triangle count.
+- **Several files at once:** they are read one by one and listed with an editable name and one folder for all, then sent as one `POST /api/models` each. Unreadable files are listed with the reason and left out; a file that fails to save stays in the list to try again.
 - **Viewer:**
   - matte `MeshStandardMaterial` and three-point lighting;
   - camera framed by the bounding sphere;
   - grid at the base of the part;
   - controls: center camera, wireframe, show grid and auto-rotate;
   - title editable in place (PATCH);
+  - **Change Thumbnail** (camera button): renders the part from the current angle, framed like the upload thumbnail, or center-crops a photo to 640×400 in the browser;
   - printer fit (`lib/fit.ts`): compares the part's bounding box with the build volume in `resources/printers.json`, at any angle on the bed, then lying on another side. It does not count skirt, brim or supports. The printer is kept in `localStorage`;
   - **Print Settings** panel (Figma 05 and 07): saved settings as cards with notes and the reference link (opens in a new tab); add, edit and delete;
   - **Folders** (gallery): strip with All / No folder / one pill per folder and counts; click to filter, double-click or pencil to rename, trash to delete (asks first); drag a card onto a pill to move it, with a "Move to folder" select on each card as the touch fallback (a folder icon below 1024 px); below 1024 px the strip stays fixed at the top with the header; the upload dialog can pick a folder;
@@ -202,6 +207,7 @@ Backend tests cover:
 - rejecting an invalid format, a truncated STL, a fake 3MF and an invalid thumbnail, without leaving orphan files;
 - ASCII STL;
 - a malformed id;
+- replacing a thumbnail, including a rejected image;
 - backup and restore: round trip, older and incomplete backups, invalid or malicious files, and rollback when a move fails.
 
 There are no automated UI tests.

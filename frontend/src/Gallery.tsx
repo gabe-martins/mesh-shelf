@@ -263,7 +263,7 @@ function ModelCard({ model }: { model: Model }) {
       className="flex h-full flex-col overflow-hidden rounded-xl border border-line bg-surface transition group-hover:border-accent/80 group-hover:bg-elevated group-hover:shadow-[0_12px_24px_-6px_color-mix(in_srgb,var(--color-shadow)_45%,transparent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
     >
       <div className="relative aspect-[16/10] bg-thumb">
-        <img src={thumbUrl(model.id)} alt="" loading="lazy" draggable={false} className="size-full object-contain" />
+        <img src={thumbUrl(model)} alt="" loading="lazy" draggable={false} className="size-full object-contain" />
         <span className="absolute top-2 right-2 lg:top-3 lg:right-3">
           <Badge format={model.format} />
         </span>

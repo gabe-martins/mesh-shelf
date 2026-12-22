@@ -46,6 +46,15 @@ def thumb_path(mid: str) -> Path:
     return png if png.exists() else png.with_suffix(".webp")
 
 
+def model_out(row) -> dict:
+    # Goes in the thumbnail URL, so browsers drop the cached image when it is replaced.
+    try:
+        version = thumb_path(row["id"]).stat().st_mtime_ns // 1_000_000
+    except FileNotFoundError:
+        version = 0
+    return {**dict(row), "thumb_version": version}
+
+
 def gcode_path(stored_filename: str) -> Path:
     return DATA_DIR / "gcodes" / stored_filename
 
@@ -171,6 +180,27 @@ def save(upload: UploadFile, dest: Path, limit: int) -> int:
     return size
 
 
+def save_thumb(upload: UploadFile, mid: str) -> None:
+    """Validate the image before it replaces the current thumbnail, which is kept if anything fails."""
+    webp = DATA_DIR / "thumbnails" / f"{mid}.webp"
+    png = webp.with_suffix(".png")
+    tmp = webp.with_name(f"{uuid.uuid4()}.uploading")
+    try:
+        save(upload, tmp, MAX_THUMB)
+        with tmp.open("rb") as f:
+            head = f.read(12)
+        if head[:8] == b"\x89PNG\r\n\x1a\n":
+            new, old = png, webp
+        elif head[:4] == b"RIFF" and head[8:12] == b"WEBP":
+            new, old = webp, png
+        else:
+            raise HTTPException(400, "Invalid thumbnail (WebP or PNG expected).")
+        tmp.replace(new)
+        old.unlink(missing_ok=True)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
 def valid_model(path: Path, fmt: str, size: int) -> bool:
     head = path.open("rb").read(84)
     if fmt == "3mf":
@@ -197,7 +227,7 @@ def list_models(folder_id: str | None = None):
     elif folder_id:
         where, args = "WHERE folder_id = ?", (folder_id,)
     with closing(db()) as conn:
-        return [dict(r) for r in conn.execute(f"SELECT * FROM models {where} ORDER BY created_at DESC", args)]
+        return [model_out(r) for r in conn.execute(f"SELECT * FROM models {where} ORDER BY created_at DESC", args)]
 
 
 @app.post("/api/models", status_code=201)
@@ -212,18 +242,12 @@ def create_model(
         with closing(db()) as conn:
             get_folder(conn, folder_id, 400)
     mid = str(uuid.uuid4())
-    mpath, tpath = model_path(mid, fmt), thumb_path(mid)
+    mpath = model_path(mid, fmt)
     try:
         size = save(file, mpath, MAX_UPLOAD)
         if not valid_model(mpath, fmt, size):
             raise HTTPException(400, f"Invalid or corrupted .{fmt.upper()} file.")
-        save(thumbnail, tpath, MAX_THUMB)
-        with tpath.open("rb") as f:
-            head = f.read(12)
-        if head[:8] == b"\x89PNG\r\n\x1a\n":
-            tpath = tpath.rename(tpath.with_suffix(".png"))
-        elif head[:4] != b"RIFF" or head[8:12] != b"WEBP":
-            raise HTTPException(400, "Invalid thumbnail (WebP or PNG expected).")
+        save_thumb(thumbnail, mid)
         row = {
             "id": mid,
             "name": (name.strip() or Path(original).stem)[:200],
@@ -239,17 +263,17 @@ def create_model(
                 VALUES (:id, :name, :original_filename, :format, :size_bytes, :created_at, :folder_id)""",
                 row,
             )
-        return row
+        return model_out(row)
     except BaseException:
         mpath.unlink(missing_ok=True)
-        tpath.unlink(missing_ok=True)
+        thumb_path(mid).unlink(missing_ok=True)
         raise
 
 
 @app.get("/api/models/{mid}")
 def get_model(mid: uuid.UUID):
     with closing(db()) as conn:
-        return dict(get_row(conn, mid))
+        return model_out(get_row(conn, mid))
 
 
 class ModelUpdate(BaseModel):
@@ -271,7 +295,7 @@ def update_model(mid: uuid.UUID, body: ModelUpdate):
             conn.execute("UPDATE models SET name = ? WHERE id = ?", (name, str(mid)))
         if "folder_id" in sent:
             conn.execute("UPDATE models SET folder_id = ? WHERE id = ?", (body.folder_id, str(mid)))
-        return dict(get_row(conn, mid))
+        return model_out(get_row(conn, mid))
 
 
 def get_folder(conn: sqlite3.Connection, fid: str, status: int = 404) -> sqlite3.Row:
@@ -393,6 +417,14 @@ def get_thumbnail(mid: uuid.UUID):
         row = get_row(conn, mid)
     path = thumb_path(row["id"])
     return FileResponse(path, media_type=f"image/{path.suffix[1:]}")
+
+
+@app.put("/api/models/{mid}/thumbnail")
+def replace_thumbnail(mid: uuid.UUID, thumbnail: UploadFile = File(...)):
+    with closing(db()) as conn:
+        row = get_row(conn, mid)
+    save_thumb(thumbnail, row["id"])
+    return model_out(row)
 
 
 class PrintSettings(BaseModel):
