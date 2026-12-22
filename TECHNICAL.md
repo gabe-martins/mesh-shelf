@@ -126,13 +126,14 @@ mesh-shelf/
   - controls: center camera, wireframe, show grid and auto-rotate;
   - title editable in place (PATCH);
   - **Print Settings** panel (Figma 05 and 07): saved settings as cards with notes and the reference link (opens in a new tab); add, edit and delete;
-  - **Folders** (gallery): strip with All / No folder / one pill per folder and counts; click to filter, double-click or pencil to rename, trash to delete (asks first); drag a card onto a pill to move it, with a "Move to folder" select on each card as the touch fallback; the upload dialog can pick a folder;
+  - **Folders** (gallery): strip with All / No folder / one pill per folder and counts; click to filter, double-click or pencil to rename, trash to delete (asks first); drag a card onto a pill to move it, with a "Move to folder" select on each card as the touch fallback (a folder icon below 1024 px); below 1024 px the strip stays fixed at the top with the header; the upload dialog can pick a folder;
   - **G-code** view (Figma 08): cards with the model thumbnail, slicer, printer, material, layer height, print time, filament, notes and print date; upload by button or drop, download and delete;
   - delete button with a confirmation dialog (Figma "06 - Delete Model"); after deleting it returns to the gallery;
   - everything is released with `dispose()` on exit.
-- **Search and filter:** done client-side over the full list.
+- **Search, filter and sort:** done client-side over the full list. Sort is newest (default), name or largest, and the choice is kept in the browser (`localStorage`). Folder, search and format survive opening a model and going back, but not a page reload.
 - **Responsive:** below 1024 px (Tailwind `lg`) it uses the mobile layout, with 2 columns.
 - **Theme:** dark by default; the sun/moon button switches to light and the choice is kept in the browser (`localStorage`). On phones the button is in the gallery only.
+- **Home Screen icon:** `frontend/public/apple-touch-icon.png`; added to an iPhone Home Screen, the app opens without the Safari bars.
 - **Copy:** all visible text is US English. Dates are shown as `Dec 04, 2026`.
 - **Design:** follows Figma file `LclWoTaZDgRVidTTzX5Zr8`. Color and font tokens live only once, in `frontend/src/index.css`.
 

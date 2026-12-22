@@ -1,5 +1,5 @@
 // Flat folder strip for the gallery: filter, create, rename, delete and drop targets.
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createFolder, deleteFolder, renameFolder, type Folders } from './lib/api'
 import { Icon } from './ui'
 
@@ -67,6 +67,13 @@ export default function FolderBar({
   const [adding, setAdding] = useState(false)
   const [renaming, setRenaming] = useState<string | null>(null)
   const [over, setOver] = useState<string | null>(null)
+  const strip = useRef<HTMLDivElement>(null)
+
+  // On a phone the open folder's rename/delete buttons would otherwise sit past the right edge.
+  const loaded = data.folders.length > 0
+  useEffect(() => {
+    strip.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest' })
+  }, [active, loaded])
 
   // Only drags started from a model card count; dragging a file in from the OS is ignored.
   const drop = (key: string, folderId: string | null) => ({
@@ -96,8 +103,8 @@ export default function FolderBar({
   }
 
   return (
-    <div className="px-4 pt-3.5 lg:px-10 lg:pt-6">
-    <div className="flex items-center gap-1.5 overflow-x-auto lg:gap-2" role="group" aria-label="Folders">
+    <div className="px-4 lg:px-10 lg:pt-6">
+    <div ref={strip} className="flex items-center gap-1.5 overflow-x-auto lg:gap-2" role="group" aria-label="Folders">
       <button className={`${pill} shrink-0 px-3.5 ${tone(active === 'all', false)}`} aria-pressed={active === 'all'} onClick={() => onSelect('all')}>
         All ({data.total_models})
       </button>
@@ -133,11 +140,11 @@ export default function FolderBar({
               </button>
               {/* Shown for the open folder (touch has no hover) and on hover/focus. */}
               <span className={`${active === f.id ? 'flex' : 'hidden group-focus-within:flex group-hover:flex'} -ml-2 items-center pr-1`}>
-                <button className="flex size-6 items-center justify-center rounded-full hover:bg-fg/10" aria-label={`Rename ${f.name}`} onClick={() => setRenaming(f.id)}>
+                <button className="flex size-6 items-center justify-center rounded-full hover:bg-fg/10 pointer-coarse:size-8" aria-label={`Rename ${f.name}`} onClick={() => setRenaming(f.id)}>
                   <Icon name="pencil" className="size-3" />
                 </button>
                 <button
-                  className="flex size-6 items-center justify-center rounded-full hover:bg-fg/10 hover:text-danger"
+                  className="flex size-6 items-center justify-center rounded-full hover:bg-fg/10 hover:text-danger pointer-coarse:size-8"
                   aria-label={`Delete ${f.name}`}
                   onClick={() => {
                     if (!confirm(`Delete folder “${f.name}”? Its models stay saved in “No folder”.`)) return

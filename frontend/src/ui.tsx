@@ -1,5 +1,5 @@
 // Small shared UI bits matching the Figma components (Button, Badge, Icon, Logo).
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { Format } from './lib/api'
 
 // Lucide paths, same set as the Figma "Ícones" group.
@@ -37,6 +37,7 @@ const ICONS = {
   moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
   calculator:
     '<rect width="16" height="20" x="4" y="2" rx="2"/><path d="M8 6h8M16 14v4M16 10h.01M12 10h.01M8 10h.01M12 14h.01M8 14h.01M12 18h.01M8 18h.01"/>',
+  'arrow-up-down': '<path d="m21 16-4 4-4-4"/><path d="M17 20V4"/><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/>',
   clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
   'alert-triangle':
     '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
@@ -75,6 +76,43 @@ export function Badge({ format }: { format: Format }) {
   return (
     <span className={`rounded-md border bg-bg/85 px-2 py-[3px] font-mono text-[11px] leading-[14px] font-bold ${color}`}>
       {format.toUpperCase()}
+    </span>
+  )
+}
+
+// Native select shown as an icon with a 44px touch area below lg, and as a regular select from lg up.
+export function IconSelect({
+  icon,
+  label,
+  value,
+  onChange,
+  tone = 'text-muted',
+  className = '',
+  children,
+}: {
+  icon: IconName
+  label: string
+  value: string
+  onChange: (value: string) => void
+  tone?: string
+  className?: string
+  children: ReactNode
+}) {
+  return (
+    <span className={`flex size-11 items-center justify-center lg:size-auto ${className}`}>
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        aria-label={label}
+        className="peer absolute size-11 cursor-pointer opacity-0 lg:static lg:h-7 lg:w-auto lg:max-w-full lg:truncate lg:rounded-md lg:border lg:border-line lg:bg-bg/85 lg:px-1.5 lg:text-xs lg:text-muted lg:opacity-100 lg:focus-visible:outline-2 lg:focus-visible:outline-accent"
+      >
+        {children}
+      </select>
+      <span
+        className={`pointer-events-none flex size-7 items-center justify-center rounded-md border border-line bg-bg/85 peer-focus-visible:outline-2 peer-focus-visible:outline-accent lg:hidden ${tone}`}
+      >
+        <Icon name={icon} className="size-4" />
+      </span>
     </span>
   )
 }
